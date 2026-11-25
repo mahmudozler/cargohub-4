@@ -744,7 +744,8 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
         elif paths[0] == "suppliers":
             supplier_id = int(paths[1])
-            data_provider.fetch_supplier_pool().remove_supplier(supplier_id)
+            suppliers = data_provider.fetch_supplier_pool()
+            suppliers.remove_supplier(supplier_id)
             data_provider.fetch_supplier_pool().save()
             self.send_response(200)
             self.end_headers()
