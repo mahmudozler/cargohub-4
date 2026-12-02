@@ -190,3 +190,17 @@ def test_post_supplier_saved(data_folder):
     assert status == 201
     assert len(saved) == 4
     assert saved[3]["name"] == "Philips"
+
+
+# API: PUT /suppliers/{id}
+
+def test_put_supplier_saved(data_folder):
+    """Goed: PUT geeft 200 en de nieuwe stad staat in het bestand."""
+    changed_supplier = {"id": 2, "code": "SUP-0002", "name": "Unilever", "city": "Utrecht"}
+
+    status = send_request("PUT", "suppliers/2", changed_supplier)
+
+    saved = read_saved_suppliers(data_folder)
+    assert status == 200
+    assert len(saved) == 3
+    assert saved[1]["city"] == "Utrecht"
