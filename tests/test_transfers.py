@@ -27,3 +27,31 @@ EXPECTED_TRANSFERS = [
     {**TEST_TRANSFERS[1], "items": [{"item_id": 12, "amount": 7}]},
     {**TEST_TRANSFERS[2], "items": []},
 ]
+
+
+@pytest.fixture
+def transfers(tmp_path, monkeypatch):
+    (tmp_path / "transfer.json").write_text(json.dumps(TEST_TRANSFERS), encoding="utf-8")
+    (tmp_path / "transfer_item.json").write_text(json.dumps(TEST_TRANSFER_ITEMS), encoding="utf-8")
+    monkeypatch.setattr(data_provider, "ROOT_PATH", str(tmp_path) + os.sep)
+    return Transfers(str(tmp_path) + os.sep)
+
+
+@pytest.fixture
+def empty_transfers(transfers, tmp_path):
+    (tmp_path / "transfer.json").write_text("[]", encoding="utf-8")
+    return Transfers(str(tmp_path) + os.sep)
+
+
+def test_get_transfers_good(transfers):
+    assert transfers.get_transfers() == EXPECTED_TRANSFERS
+
+
+def test_get_transfers_empty(empty_transfers):
+    assert empty_transfers.get_transfers() == []
+
+
+def test_get_transfer_good(transfers):
+    assert transfers.get_transfer(2) == EXPECTED_TRANSFERS[1]
+
+
