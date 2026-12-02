@@ -11,20 +11,31 @@ class Transfers(Base):
         self.load(is_debug)
 
     def get_transfers(self):
+        if not self.data:
+            return []
+
+        items_per_transfer = {}
+        for row in data_provider.fetch_transfer_item_pool().data:
+            items_per_transfer.setdefault(row["transfer_id"], []).append(
+                {"item_id": row["item_id"], "amount": row["amount"]}
+            )
+
         result = []
-        for x in self.data:
-            result.append(self._with_items(x))
+        for transfer in self.data:
+            transfer = dict(transfer)
+            transfer["items"] = items_per_transfer.get(transfer["id"], [])
+            result.append(transfer)
         return result
 
     def get_transfer(self, transfer_id):
-        for x in self.data:
-            if x["id"] == transfer_id:
-                return self._with_items(x)
+        for transfer in self.data:
+            if transfer["id"] == transfer_id:
+                return self._with_items(transfer)
         return None
 
     def get_items_in_transfer(self, transfer_id):
         rows = data_provider.fetch_transfer_item_pool().get_items_for_transfer(transfer_id)
-        return [{"item_id": r["item_id"], "amount": r["amount"]} for r in rows]
+        return [{"item_id": row["item_id"], "amount": row["amount"]} for row in rows]
 
     def add_transfer(self, transfer):
         items = transfer.pop("items", [])
