@@ -216,3 +216,19 @@ def test_delete_supplier_saved(data_folder):
     assert status == 200
     assert len(saved) == 2
     assert [supplier["id"] for supplier in saved] == [1, 3]
+
+
+# API: onbekend id
+
+def test_put_supplier_bad_unknown_id(data_folder):
+    """Slecht: PUT op supplier 99 verandert niks in het bestand."""
+    send_request("PUT", "suppliers/99", {"id": 99, "code": "SUP-0099", "name": "Onbekend"})
+
+    assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS
+
+
+def test_delete_supplier_bad_unknown_id(data_folder):
+    """Slecht: DELETE op supplier 99 verandert niks in het bestand."""
+    send_request("DELETE", "suppliers/99")
+
+    assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS
