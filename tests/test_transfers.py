@@ -67,3 +67,23 @@ def test_get_transfer_without_items(transfers):
     assert transfers.get_transfer(3) == EXPECTED_TRANSFERS[2]
 
 
+def test_get_items_in_transfer_good(transfers):
+    assert transfers.get_items_in_transfer(1) == [
+        {"item_id": 10, "amount": 5},
+        {"item_id": 11, "amount": 2},
+    ]
+
+
+def test_get_items_in_transfer_bad_unknown_id(transfers):
+    assert transfers.get_items_in_transfer(999) == []
+
+
+def test_get_items_in_transfer_without_items(transfers):
+    assert transfers.get_items_in_transfer(3) == []
+
+
+def test_get_transfers_does_not_change_stored_data(transfers):
+    transfers.get_transfers()
+    transfers.get_transfer(1)
+
+    assert transfers.data == TEST_TRANSFERS
