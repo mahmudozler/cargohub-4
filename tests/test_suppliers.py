@@ -204,3 +204,15 @@ def test_put_supplier_saved(data_folder):
     assert status == 200
     assert len(saved) == 3
     assert saved[1]["city"] == "Utrecht"
+
+
+# API: DELETE /suppliers/{id}
+
+def test_delete_supplier_saved(data_folder):
+    """Goed: DELETE geeft 200 en supplier 2 is uit het bestand weg."""
+    status = send_request("DELETE", "suppliers/2")
+
+    saved = read_saved_suppliers(data_folder)
+    assert status == 200
+    assert len(saved) == 2
+    assert [supplier["id"] for supplier in saved] == [1, 3]
