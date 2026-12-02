@@ -176,3 +176,17 @@ def test_remove_supplier_bad_unknown_id(suppliers):
     suppliers.remove_supplier(99)
 
     assert len(suppliers.get_suppliers()) == 3
+
+
+# API: POST /suppliers
+
+def test_post_supplier_saved(data_folder):
+    """Goed: POST geeft 201 en de nieuwe supplier staat in het bestand."""
+    new_supplier = {"id": 4, "code": "SUP-0004", "name": "Philips", "city": "Eindhoven"}
+
+    status = send_request("POST", "suppliers", new_supplier)
+
+    saved = read_saved_suppliers(data_folder)
+    assert status == 201
+    assert len(saved) == 4
+    assert saved[3]["name"] == "Philips"
