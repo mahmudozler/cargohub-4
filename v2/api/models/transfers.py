@@ -48,8 +48,8 @@ class Transfers(Base):
     def update_transfer(self, transfer_id, transfer):
         items = transfer.pop("items", None)
         transfer["updated_at"] = self.get_timestamp()
-        for i in range(len(self.data)):
-            if self.data[i]["id"] == transfer_id:
+        for i, existing in enumerate(self.data):
+            if existing["id"] == transfer_id:
                 self.data[i] = transfer
                 break
         if items is not None:
@@ -71,9 +71,9 @@ class Transfers(Base):
         if is_debug:
             self.data = TRANSFERS
         else:
-            with open(self.data_path, "r") as f:
+            with open(self.data_path, "r", encoding="utf-8") as f:
                 self.data = json.load(f)
 
     def save(self):
-        with open(self.data_path, "w") as f:
+        with open(self.data_path, "w", encoding="utf-8") as f:
             json.dump(self.data, f)
