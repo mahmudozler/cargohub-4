@@ -55,3 +55,15 @@ def test_get_transfer_good(transfers):
     assert transfers.get_transfer(2) == EXPECTED_TRANSFERS[1]
 
 
+def test_get_transfer_bad_unknown_id(transfers):
+    assert transfers.get_transfer(999) is None
+
+
+def test_get_transfer_empty(empty_transfers):
+    assert empty_transfers.get_transfer(1) is None
+
+
+def test_get_transfer_without_items(transfers):
+    assert transfers.get_transfer(3) == EXPECTED_TRANSFERS[2]
+
+
