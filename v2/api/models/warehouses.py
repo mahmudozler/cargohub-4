@@ -25,8 +25,8 @@ class Warehouses(Base):
 
     def update_warehouse(self, warehouse_id, warehouse):
         warehouse["updated_at"] = self.get_timestamp()
-        for i in range(len(self.data)):
-            if self.data[i]["id"] == warehouse_id:
+        for i, existing in enumerate(self.data):
+            if existing["id"] == warehouse_id:
                 self.data[i] = warehouse
                 break
 
@@ -43,6 +43,5 @@ class Warehouses(Base):
                 self.data = json.load(f)
 
     def save(self):
-        f = open(self.data_path, "w")
-        json.dump(self.data, f)
-        f.close()
+        with open(self.data_path, "w", encoding="utf-8") as f:
+            json.dump(self.data, f)
