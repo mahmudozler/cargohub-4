@@ -40,3 +40,16 @@ def test_get_warehouse_good(warehouses):
     assert warehouses.get_warehouse(2) == TEST_WAREHOUSES[1]
 
 
+def test_get_warehouse_bad_unknown_id(warehouses):
+    assert warehouses.get_warehouse(999) is None
+
+
+def test_get_warehouse_empty(empty_warehouses):
+    assert empty_warehouses.get_warehouse(1) is None
+
+
+def test_get_warehouses_does_not_change_stored_data(warehouses):
+    warehouses.get_warehouses()
+    warehouses.get_warehouse(1)
+
+    assert warehouses.data == TEST_WAREHOUSES
