@@ -13,9 +13,9 @@ class Warehouses(Base):
         return self.data
 
     def get_warehouse(self, warehouse_id):
-        for x in self.data:
-            if x["id"] == warehouse_id:
-                return x
+        for warehouse in self.data:
+            if warehouse["id"] == warehouse_id:
+                return warehouse
         return None
 
     def add_warehouse(self, warehouse):
@@ -39,9 +39,8 @@ class Warehouses(Base):
         if is_debug:
             self.data = WAREHOUSES
         else:
-            f = open(self.data_path, "r")
-            self.data = json.load(f)
-            f.close()
+            with open(self.data_path, "r", encoding="utf-8") as f:
+                self.data = json.load(f)
 
     def save(self):
         f = open(self.data_path, "w")
