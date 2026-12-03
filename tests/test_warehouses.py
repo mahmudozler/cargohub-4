@@ -20,3 +20,23 @@ TEST_WAREHOUSES = [
 def warehouses(tmp_path):
     (tmp_path / "warehouse.json").write_text(json.dumps(TEST_WAREHOUSES), encoding="utf-8")
     return Warehouses(str(tmp_path) + os.sep)
+
+
+@pytest.fixture
+def empty_warehouses(tmp_path):
+    (tmp_path / "warehouse.json").write_text("[]", encoding="utf-8")
+    return Warehouses(str(tmp_path) + os.sep)
+
+
+def test_get_warehouses_good(warehouses):
+    assert warehouses.get_warehouses() == TEST_WAREHOUSES
+
+
+def test_get_warehouses_empty(empty_warehouses):
+    assert empty_warehouses.get_warehouses() == []
+
+
+def test_get_warehouse_good(warehouses):
+    assert warehouses.get_warehouse(2) == TEST_WAREHOUSES[1]
+
+
