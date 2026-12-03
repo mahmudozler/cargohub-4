@@ -56,6 +56,20 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(404)
             self.end_headers()
 
+    def handle_get_warehouses(self, paths):
+        parts = len(paths)
+        if parts == 1:
+            self.send_json(data_provider.fetch_warehouse_pool().get_warehouses())
+        elif parts == 2:
+            warehouse_id = int(paths[1])
+            self.send_json(data_provider.fetch_warehouse_pool().get_warehouse(warehouse_id))
+        elif parts == 3 and paths[2] == "locations":
+            warehouse_id = int(paths[1])
+            self.send_json(data_provider.fetch_location_pool().get_locations_in_warehouse(warehouse_id))
+        else:
+            self.send_response(404)
+            self.end_headers()
+
     def handle_post_orders(self):
         orders = data_provider.fetch_order_pool()
         orders.add_order(self.read_json_body())
@@ -174,32 +188,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             return
         if paths[0] == "warehouses":
-            parts = len(paths)
-            match parts:
-                case 1:
-                    warehouses = data_provider.fetch_warehouse_pool().get_warehouses()
-                    self.send_response(200)
-                    self.send_header("Content-type", "application/json")
-                    self.end_headers()
-                    self.wfile.write(json.dumps(warehouses).encode("utf-8"))
-                case 2:
-                    warehouse_id = int(paths[1])
-                    warehouse = data_provider.fetch_warehouse_pool().get_warehouse(warehouse_id)
-                    self.send_response(200)
-                    self.send_header("Content-type", "application/json")
-                    self.end_headers()
-                    self.wfile.write(json.dumps(warehouse).encode("utf-8"))
-                case 3:
-                    if paths[2] == "locations":
-                        warehouse_id = int(paths[1])
-                        locations = data_provider.fetch_location_pool().get_locations_in_warehouse(warehouse_id)
-                        self.send_json(locations)
-                    else:
-                        self.send_response(404)
-                        self.end_headers()
-                case _:
-                    self.send_response(404)
-                    self.end_headers()
+            self.handle_get_warehouses(paths)
         elif paths[0] == "locations":
             parts = len(paths)
             match parts:
