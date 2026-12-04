@@ -179,3 +179,43 @@ def test_update_transfer_bad_unknown_id(transfers, tmp_path):
     assert read_json(tmp_path, "transfer_item.json") == TEST_TRANSFER_ITEMS
 
 
+def test_commit_transfer_good(transfers, inventory, tmp_path):
+    transfers.add_transfer(json.loads(json.dumps(COMMIT_TRANSFER)))
+
+    assert transfers.commit_transfer(4) is True
+    transfers.save()
+
+    committed = reload_transfers(tmp_path).get_transfer(4)
+    assert committed["transfer_status"] == "Processed"
+    assert committed["items"] == COMMIT_TRANSFER["items"]
+    stock = read_stock(tmp_path)
+    assert stock[(10, 100)] == 45
+    assert stock[(10, 200)] == 6
+    assert stock[(11, 100)] == 18
+
+
+def test_commit_transfer_creates_inventory_at_destination(transfers, inventory, tmp_path):
+    transfers.add_transfer(json.loads(json.dumps(COMMIT_TRANSFER)))
+    transfers.commit_transfer(4)
+
+    assert read_stock(tmp_path)[(11, 200)] == 2
+
+
+def test_commit_transfer_bad_unknown_id(transfers, inventory, tmp_path):
+    assert transfers.commit_transfer(99) is False
+
+    assert transfers.data == TEST_TRANSFERS
+    assert read_json(tmp_path, "inventory.json") == TEST_INVENTORIES
+
+
+def test_remove_transfer_good(transfers, tmp_path):
+    transfers.remove_transfer(1)
+    transfers.save()
+
+    reloaded = reload_transfers(tmp_path)
+    assert reloaded.get_transfer(1) is None
+    assert len(reloaded.data) == 2
+    assert reloaded.get_items_in_transfer(1) == []
+    assert reloaded.get_items_in_transfer(2) == [{"item_id": 12, "amount": 7}]
+
+
