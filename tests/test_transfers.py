@@ -148,3 +148,34 @@ def test_add_transfer_bad_not_saved_without_save(transfers, tmp_path):
     assert reload_transfers(tmp_path).get_transfer(4) is None
 
 
+def test_update_transfer_good(transfers, tmp_path):
+    transfers.update_transfer(2, {**UPDATED_TRANSFER_2, "items": [{"item_id": 20, "amount": 1}]})
+    transfers.save()
+
+    updated = reload_transfers(tmp_path).get_transfer(2)
+    assert updated["reference"] == "CHANGED"
+    assert updated["items"] == [{"item_id": 20, "amount": 1}]
+    assert "updated_at" in updated
+
+
+def test_update_transfer_keeps_items_without_items_in_body(transfers, tmp_path):
+    transfers.update_transfer(2, dict(UPDATED_TRANSFER_2))
+    transfers.save()
+
+    assert reload_transfers(tmp_path).get_items_in_transfer(2) == [{"item_id": 12, "amount": 7}]
+
+
+def test_update_transfer_other_transfers_unchanged(transfers):
+    transfers.update_transfer(2, dict(UPDATED_TRANSFER_2))
+
+    assert transfers.data[0] == TEST_TRANSFERS[0]
+    assert transfers.data[2] == TEST_TRANSFERS[2]
+
+
+def test_update_transfer_bad_unknown_id(transfers, tmp_path):
+    transfers.update_transfer(99, {"id": 99, "items": [{"item_id": 10, "amount": 1}]})
+
+    assert transfers.data == TEST_TRANSFERS
+    assert read_json(tmp_path, "transfer_item.json") == TEST_TRANSFER_ITEMS
+
+
