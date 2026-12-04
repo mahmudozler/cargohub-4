@@ -129,3 +129,22 @@ def test_add_transfer_good(transfers, tmp_path):
     assert "created_at" in new_transfer and "updated_at" in new_transfer
 
 
+def test_add_transfer_items_not_in_transfer_record(transfers):
+    transfers.add_transfer({**NEW_TRANSFER, "items": [{"item_id": 10, "amount": 3}]})
+
+    assert "items" not in transfers.data[-1]
+
+
+def test_add_transfer_without_items(transfers, tmp_path):
+    transfers.add_transfer(dict(NEW_TRANSFER))
+    transfers.save()
+
+    assert reload_transfers(tmp_path).get_transfer(4)["items"] == []
+
+
+def test_add_transfer_bad_not_saved_without_save(transfers, tmp_path):
+    transfers.add_transfer(dict(NEW_TRANSFER))
+
+    assert reload_transfers(tmp_path).get_transfer(4) is None
+
+
