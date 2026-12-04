@@ -1,3 +1,5 @@
+# pylint: disable=too-few-public-methods
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -13,16 +15,10 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-#from database.database import engine
-
-# DATABASE_URL = "postgresql+psycopg://admin:admin@localhost:5433/cargohub"
-# engine = create_engine(DATABASE_URL)
 
 
 class Base(DeclarativeBase):
     pass
-
-
 
 
 class TimestampMixin:
