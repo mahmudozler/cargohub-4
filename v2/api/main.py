@@ -66,6 +66,17 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         elif parts == 3 and paths[2] == "locations":
             warehouse_id = int(paths[1])
             self.send_json(data_provider.fetch_location_pool().get_locations_in_warehouse(warehouse_id))
+
+    def handle_get_transfers(self, paths):
+        parts = len(paths)
+        if parts == 1:
+            self.send_json(data_provider.fetch_transfer_pool().get_transfers())
+        elif parts == 2:
+            transfer_id = int(paths[1])
+            self.send_json(data_provider.fetch_transfer_pool().get_transfer(transfer_id))
+        elif parts == 3 and paths[2] == "items":
+            transfer_id = int(paths[1])
+            self.send_json(data_provider.fetch_transfer_pool().get_items_in_transfer(transfer_id))
         else:
             self.send_response(404)
             self.end_headers()
@@ -203,35 +214,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                     self.send_response(404)
                     self.end_headers()
         elif paths[0] == "transfers":
-            parts = len(paths)
-            match parts:
-                case 1:
-                    transfers = data_provider.fetch_transfer_pool().get_transfers()
-                    self.send_response(200)
-                    self.send_header("Content-type", "application/json")
-                    self.end_headers()
-                    self.wfile.write(json.dumps(transfers).encode("utf-8"))
-                case 2:
-                    transfer_id = int(paths[1])
-                    transfer = data_provider.fetch_transfer_pool().get_transfer(transfer_id)
-                    self.send_response(200)
-                    self.send_header("Content-type", "application/json")
-                    self.end_headers()
-                    self.wfile.write(json.dumps(transfer).encode("utf-8"))
-                case 3:
-                    if paths[2] == "items":
-                        transfer_id = int(paths[1])
-                        items = data_provider.fetch_transfer_pool().get_items_in_transfer(transfer_id)
-                        self.send_response(200)
-                        self.send_header("Content-type", "application/json")
-                        self.end_headers()
-                        self.wfile.write(json.dumps(items).encode("utf-8"))
-                    else:
-                        self.send_response(404)
-                        self.end_headers()
-                case _:
-                    self.send_response(404)
-                    self.end_headers()
+            self.handle_get_transfers(paths)
         elif paths[0] == "items":
             self.handle_get_items(paths)
         elif paths[0] == "item_lines":
