@@ -7,7 +7,7 @@ from pathlib import Path
 from processors import notification_processor
 from providers import auth_provider, data_provider
 
-from models.clients import Clients
+from v2.api.models.clients import Clients
 from database.database import SessionLocal
 
 
