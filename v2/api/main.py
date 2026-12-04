@@ -1,14 +1,13 @@
 import http.server
 import json
-import sys
 import socketserver
-from pathlib import Path
+import sys
 
+from database.database import SessionLocal
 from processors import notification_processor
 from providers import auth_provider, data_provider
 
 from v2.api.models.clients import Clients
-from database.database import SessionLocal
 
 
 class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
