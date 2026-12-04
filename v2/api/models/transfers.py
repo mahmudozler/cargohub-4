@@ -43,17 +43,59 @@ class Transfers(Base):
         transfer["created_at"] = self.get_timestamp()
         transfer["updated_at"] = self.get_timestamp()
         self.data.append(transfer)
-        data_provider.fetch_transfer_item_pool().set_items_for_transfer(transfer["id"], items)
+        self._save_items_for_transfer(transfer["id"], items)
 
     def update_transfer(self, transfer_id, transfer):
+        index = self._index_of(transfer_id)
+        if index is None:
+            return
         items = transfer.pop("items", None)
         transfer["updated_at"] = self.get_timestamp()
-        for i, existing in enumerate(self.data):
-            if existing["id"] == transfer_id:
-                self.data[i] = transfer
-                break
+        self.data[index] = transfer
         if items is not None:
-            data_provider.fetch_transfer_item_pool().set_items_for_transfer(transfer_id, items)
+            self._save_items_for_transfer(transfer_id, items)
+
+    def commit_transfer(self, transfer_id):
+        """Move the items of a transfer between its locations and mark it as processed.
+
+        Returns False if the transfer does not exist."""
+        index = self._index_of(transfer_id)
+        if index is None:
+            return False
+        transfer = self.data[index]
+
+        inventory_pool = data_provider.fetch_inventory_pool()
+        for row in self.get_items_in_transfer(transfer_id):
+            self._move_item(
+                inventory_pool, row["item_id"], row["amount"],
+                transfer["from_location_id"], transfer["to_location_id"],
+            )
+        inventory_pool.save()
+
+        transfer["transfer_status"] = "Processed"
+        transfer["updated_at"] = self.get_timestamp()
+        return True
+
+    @staticmethod
+    def _move_item(inventory_pool, item_id, amount, from_location_id, to_location_id):
+        source = inventory_pool.get_inventory(item_id, from_location_id)
+        if source is not None:
+            source["quantity_on_hand"] -= amount
+            inventory_pool.update_inventory(item_id, from_location_id, source)
+
+        destination = inventory_pool.get_inventory(item_id, to_location_id)
+        if destination is not None:
+            destination["quantity_on_hand"] += amount
+            inventory_pool.update_inventory(item_id, to_location_id, destination)
+        else:
+            inventory_pool.add_inventory({
+                "item_id": item_id,
+                "location_id": to_location_id,
+                "quantity_on_hand": amount,
+                "quantity_expected": 0,
+                "quantity_ordered": 0,
+                "quantity_allocated": 0,
+            })
 
     def remove_transfer(self, transfer_id):
         for x in self.data:
