@@ -219,3 +219,14 @@ def test_remove_transfer_good(transfers, tmp_path):
     assert reloaded.get_items_in_transfer(2) == [{"item_id": 12, "amount": 7}]
 
 
+def test_remove_transfer_bad_unknown_id(transfers, tmp_path):
+    transfers.remove_transfer(99)
+
+    assert transfers.data == TEST_TRANSFERS
+    assert read_json(tmp_path, "transfer_item.json") == TEST_TRANSFER_ITEMS
+
+
+def test_remove_transfer_empty(empty_transfers):
+    empty_transfers.remove_transfer(1)
+
+    assert empty_transfers.data == []
