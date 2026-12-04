@@ -12,7 +12,7 @@ from models.inventories import Inventories
 from models.suppliers import Suppliers
 from models.orders import Orders
 from models.order_items import OrderItems
-from models.clients import Clients
+#from models.clients import Clients
 from models.shipments import Shipments
 from models.shipment_items import ShipmentItems
 
@@ -60,8 +60,8 @@ def fetch_order_pool():
 def fetch_order_item_pool():
     return OrderItems(ROOT_PATH, DEBUG)
 
-def fetch_client_pool():
-    return Clients(ROOT_PATH, DEBUG)
+# def fetch_client_pool():
+#     return Clients(ROOT_PATH, DEBUG)
 
 def fetch_shipment_pool():
     return Shipments(ROOT_PATH, DEBUG)

@@ -4,7 +4,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from v2.api.database.models import Client
+from database.models import Client
 
 
 class Clients:

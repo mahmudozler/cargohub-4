@@ -7,6 +7,8 @@ from pathlib import Path
 from processors import notification_processor
 from providers import auth_provider, data_provider
 
+from models.clients import Clients
+from database.database import SessionLocal
 
 
 class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
@@ -306,14 +308,23 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             parts = len(paths)
             match parts:
                 case 1:
-                    clients = data_provider.fetch_client_pool().get_clients()
+                    client_pool = Clients(SessionLocal())
+                    clients = client_pool.get_clients()
+                    
                     self.send_response(200)
                     self.send_header("Content-type", "application/json")
                     self.end_headers()
                     self.wfile.write(json.dumps(clients).encode("utf-8"))
                 case 2:
                     client_id = int(paths[1])
-                    client = data_provider.fetch_client_pool().get_client(client_id)
+                    client_pool = Clients(SessionLocal())
+                    client = client_pool.get_client(client_id)
+
+                    if client is None:
+                        self.send_response(404)
+                        self.end_headers()
+                        return
+
                     self.send_response(200)
                     self.send_header("Content-type", "application/json")
                     self.end_headers()
@@ -442,10 +453,11 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         elif paths[0] == "orders":
             self.handle_post_orders()
         elif paths[0] == "clients":
+            #je kan nog een legen body sturen - bug
             content_length = int(self.headers["Content-Length"])
             post_data = self.rfile.read(content_length)
             new_client = json.loads(post_data.decode())
-            client_pool = data_provider.fetch_client_pool()
+            client_pool = Clients(SessionLocal())
             created_client = client_pool.add_client(new_client)
             self.send_response(201)
             self.send_header("Content-type", "application/json")
@@ -630,10 +642,18 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 content_length = int(self.headers["Content-Length"])
                 post_data = self.rfile.read(content_length)
                 updated_client = json.loads(post_data.decode())
-                data_provider.fetch_client_pool().update_client(client_id, updated_client)
-                data_provider.fetch_client_pool().save()
+
+                client_pool = Clients(SessionLocal())
+                client = client_pool.update_client(client_id, updated_client)
+
+                if client is None:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+
                 self.send_response(200)
                 self.end_headers()
+
             except Exception as error:
                 import traceback
                 traceback.print_exc(file=sys.stderr)
@@ -770,8 +790,17 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.handle_delete_orders(paths)
         elif paths[0] == "clients":
             client_id = int(paths[1])
-            data_provider.fetch_client_pool().remove_client(client_id)
-            data_provider.fetch_client_pool().save()
+
+            client_pool = Clients(SessionLocal())
+            client = client_pool.get_client(client_id)
+
+            if client is None:
+                self.send_response(404)
+                self.end_headers()
+                return
+
+            client_pool.remove_client(client_id)
+
             self.send_response(200)
             self.end_headers()
         elif paths[0] == "shipments":
