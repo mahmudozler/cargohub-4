@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import sys
@@ -6,7 +7,9 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "v2", "api"))
 
+from providers import auth_provider, data_provider  # pylint: disable=wrong-import-position
 from models.suppliers import Suppliers  # pylint: disable=wrong-import-position
+import main  # pylint: disable=wrong-import-position
 
 # Kleine, vaste testdata: 3 suppliers.
 TEST_SUPPLIERS = [
@@ -15,12 +18,56 @@ TEST_SUPPLIERS = [
     {"id": 3, "code": "SUP-0003", "name": "Heineken", "city": "Amsterdam"},
 ]
 
+# Een test-gebruiker die alles mag met suppliers.
+TEST_API_KEY = "test-key"
+TEST_USERS = [
+    {
+        "api_key": TEST_API_KEY,
+        "app": "test",
+        "endpoint_access": {
+            "suppliers": {"get": True, "post": True, "put": True, "delete": True},
+        },
+    }
+]
+
 
 @pytest.fixture
 def suppliers(tmp_path):
     """Maak een Suppliers-model met de 3 test-suppliers in een tijdelijke map."""
     (tmp_path / "supplier.json").write_text(json.dumps(TEST_SUPPLIERS), encoding="utf-8")
     return Suppliers(str(tmp_path) + os.sep)
+
+
+@pytest.fixture
+def data_folder(tmp_path, monkeypatch):
+    """Zet de test-suppliers en de test-gebruiker in een tijdelijke map voor de API."""
+    (tmp_path / "supplier.json").write_text(json.dumps(TEST_SUPPLIERS), encoding="utf-8")
+    (tmp_path / "user.json").write_text(json.dumps(TEST_USERS), encoding="utf-8")
+    monkeypatch.setattr(data_provider, "ROOT_PATH", str(tmp_path) + os.sep)
+    monkeypatch.setattr(auth_provider, "ROOT_PATH", str(tmp_path) + os.sep)
+    return tmp_path
+
+
+def send_request(method, path, body=None):
+    """Stuur een request naar de API zonder server en geef de statuscode terug."""
+    data = b"" if body is None else json.dumps(body).encode("utf-8")
+    handler = main.ApiRequestHandler.__new__(main.ApiRequestHandler)
+    handler.path = "/api/v1/" + path
+    handler.command = method
+    handler.request_version = "HTTP/1.1"
+    handler.requestline = method + " " + handler.path
+    handler.client_address = ("test", 0)
+    handler.headers = {"API_KEY": TEST_API_KEY, "Content-Length": str(len(data))}
+    handler.rfile = io.BytesIO(data)
+    handler.wfile = io.BytesIO()
+    getattr(handler, "do_" + method)()
+    first_line = handler.wfile.getvalue().split(b"\r\n")[0]
+    return int(first_line.split()[1])
+
+
+def read_saved_suppliers(data_folder):
+    """Lees de suppliers die echt in het bestand zijn opgeslagen."""
+    return json.loads((data_folder / "supplier.json").read_text(encoding="utf-8"))
 
 
 # get_suppliers
@@ -129,3 +176,59 @@ def test_remove_supplier_bad_unknown_id(suppliers):
     suppliers.remove_supplier(99)
 
     assert len(suppliers.get_suppliers()) == 3
+
+
+# API: POST /suppliers
+
+def test_post_supplier_saved(data_folder):
+    """Goed: POST geeft 201 en de nieuwe supplier staat in het bestand."""
+    new_supplier = {"id": 4, "code": "SUP-0004", "name": "Philips", "city": "Eindhoven"}
+
+    status = send_request("POST", "suppliers", new_supplier)
+
+    saved = read_saved_suppliers(data_folder)
+    assert status == 201
+    assert len(saved) == 4
+    assert saved[3]["name"] == "Philips"
+
+
+# API: PUT /suppliers/{id}
+
+def test_put_supplier_saved(data_folder):
+    """Goed: PUT geeft 200 en de nieuwe stad staat in het bestand."""
+    changed_supplier = {"id": 2, "code": "SUP-0002", "name": "Unilever", "city": "Utrecht"}
+
+    status = send_request("PUT", "suppliers/2", changed_supplier)
+
+    saved = read_saved_suppliers(data_folder)
+    assert status == 200
+    assert len(saved) == 3
+    assert saved[1]["city"] == "Utrecht"
+
+
+# API: DELETE /suppliers/{id}
+
+def test_delete_supplier_saved(data_folder):
+    """Goed: DELETE geeft 200 en supplier 2 is uit het bestand weg."""
+    status = send_request("DELETE", "suppliers/2")
+
+    saved = read_saved_suppliers(data_folder)
+    assert status == 200
+    assert len(saved) == 2
+    assert [supplier["id"] for supplier in saved] == [1, 3]
+
+
+# API: onbekend id
+
+def test_put_supplier_bad_unknown_id(data_folder):
+    """Slecht: PUT op supplier 99 verandert niks in het bestand."""
+    send_request("PUT", "suppliers/99", {"id": 99, "code": "SUP-0099", "name": "Onbekend"})
+
+    assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS
+
+
+def test_delete_supplier_bad_unknown_id(data_folder):
+    """Slecht: DELETE op supplier 99 verandert niks in het bestand."""
+    send_request("DELETE", "suppliers/99")
+
+    assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS
