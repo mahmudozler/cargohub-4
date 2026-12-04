@@ -87,3 +87,45 @@ def test_get_transfers_does_not_change_stored_data(transfers):
     transfers.get_transfer(1)
 
     assert transfers.data == TEST_TRANSFERS
+
+TEST_INVENTORIES = [
+    {"item_id": 10, "location_id": 100, "quantity_on_hand": 50},
+    {"item_id": 10, "location_id": 200, "quantity_on_hand": 1},
+    {"item_id": 11, "location_id": 100, "quantity_on_hand": 20},
+]
+
+NEW_TRANSFER = {"id": 4, "reference": "TR00004", "from_location_id": 100, "to_location_id": 200}
+UPDATED_TRANSFER_2 = {"id": 2, "reference": "CHANGED", "transfer_status": "Processed"}
+COMMIT_TRANSFER = {**NEW_TRANSFER, "items": [{"item_id": 10, "amount": 5}, {"item_id": 11, "amount": 2}]}
+
+
+def reload_transfers(tmp_path):
+    return Transfers(str(tmp_path) + os.sep)
+
+
+def read_json(tmp_path, name):
+    return json.loads((tmp_path / name).read_text(encoding="utf-8"))
+
+
+def read_stock(tmp_path):
+    return {
+        (row["item_id"], row["location_id"]): row["quantity_on_hand"]
+        for row in read_json(tmp_path, "inventory.json")
+    }
+
+
+@pytest.fixture
+def inventory(tmp_path):
+    (tmp_path / "inventory.json").write_text(json.dumps(TEST_INVENTORIES), encoding="utf-8")
+
+
+def test_add_transfer_good(transfers, tmp_path):
+    transfers.add_transfer({**NEW_TRANSFER, "items": [{"item_id": 10, "amount": 3}]})
+    transfers.save()
+
+    new_transfer = reload_transfers(tmp_path).get_transfer(4)
+    assert new_transfer["transfer_status"] == "Scheduled"
+    assert new_transfer["items"] == [{"item_id": 10, "amount": 3}]
+    assert "created_at" in new_transfer and "updated_at" in new_transfer
+
+
