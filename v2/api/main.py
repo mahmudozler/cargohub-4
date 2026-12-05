@@ -110,6 +110,42 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.end_headers()
 
+    def handle_post_transfers(self):
+        transfers = data_provider.fetch_transfer_pool()
+        transfer = self.read_json_body()
+        transfers.add_transfer(transfer)
+        transfers.save()
+        notification_processor.push(f"Scheduled batch transfer {transfer['id']}")
+        self.send_response(201)
+        self.end_headers()
+
+    def handle_put_transfers(self, paths):
+        parts = len(paths)
+        transfers = data_provider.fetch_transfer_pool()
+        if parts == 2:
+            transfers.update_transfer(int(paths[1]), self.read_json_body())
+            transfers.save()
+        elif parts == 3 and paths[2] == "commit":
+            transfer_id = int(paths[1])
+            if not transfers.commit_transfer(transfer_id):
+                self.send_error_json(404, f"transfer {transfer_id} bestaat niet")
+                return
+            transfers.save()
+            notification_processor.push(f"Processed batch transfer with id:{transfer_id}")
+        else:
+            self.send_response(404)
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.end_headers()
+
+    def handle_delete_transfers(self, paths):
+        transfers = data_provider.fetch_transfer_pool()
+        transfers.remove_transfer(int(paths[1]))
+        transfers.save()
+        self.send_response(200)
+        self.end_headers()
+
     def handle_get_items(self, paths):
         """Handel GET /items, /items/{id}, /items/{id}/inventory en .../inventory/totals af."""
         parts = len(paths)
@@ -358,14 +394,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(201)
             self.end_headers()
         elif paths[0] == "transfers":
-            content_length = int(self.headers["Content-Length"])
-            post_data = self.rfile.read(content_length)
-            new_transfer = json.loads(post_data.decode())
-            data_provider.fetch_transfer_pool().add_transfer(new_transfer)
-            data_provider.fetch_transfer_pool().save()
-            notification_processor.push(f"Scheduled batch transfer {new_transfer['id']}")
-            self.send_response(201)
-            self.end_headers()
+            self.handle_post_transfers()
         elif paths[0] == "items":
             self.handle_post_items()
         elif paths[0] == "item_lines":
@@ -492,60 +521,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.end_headers()
         elif paths[0] == "transfers":
-            parts = len(paths)
-            match parts:
-                case 2:
-                    transfer_id = int(paths[1])
-                    content_length = int(self.headers["Content-Length"])
-                    post_data = self.rfile.read(content_length)
-                    updated_transfer = json.loads(post_data.decode())
-                    data_provider.fetch_transfer_pool().update_transfer(transfer_id, updated_transfer)
-                    data_provider.fetch_transfer_pool().save()
-                    self.send_response(200)
-                    self.end_headers()
-                case 3:
-                    if paths[2] == "commit":
-                        transfer_id = int(paths[1])
-                        transfer = data_provider.fetch_transfer_pool().get_transfer(transfer_id)
-                        from_location_id = transfer["from_location_id"]
-                        to_location_id = transfer["to_location_id"]
-                        inventory_pool = data_provider.fetch_inventory_pool()
-                        for x in transfer["items"]:
-                            item_id = x["item_id"]
-                            amount = x["amount"]
-                            # decrease on-hand at the source location
-                            src = inventory_pool.get_inventory(item_id, from_location_id)
-                            if src is not None:
-                                src["quantity_on_hand"] -= amount
-                                inventory_pool.update_inventory(item_id, from_location_id, src)
-                            # increase (or create) on-hand at the destination location
-                            dst = inventory_pool.get_inventory(item_id, to_location_id)
-                            if dst is not None:
-                                dst["quantity_on_hand"] += amount
-                                inventory_pool.update_inventory(item_id, to_location_id, dst)
-                            else:
-                                inventory_pool.add_inventory({
-                                    "item_id": item_id,
-                                    "location_id": to_location_id,
-                                    "quantity_on_hand": amount,
-                                    "quantity_expected": 0,
-                                    "quantity_ordered": 0,
-                                    "quantity_allocated": 0,
-                                })
-                        transfer["transfer_status"] = "Processed"
-                        transfer.pop("items", None)
-                        data_provider.fetch_transfer_pool().update_transfer(transfer_id, transfer)
-                        notification_processor.push(f"Processed batch transfer with id:{transfer['id']}")
-                        data_provider.fetch_transfer_pool().save()
-                        data_provider.fetch_inventory_pool().save()
-                        self.send_response(200)
-                        self.end_headers()
-                    else:
-                        self.send_response(404)
-                        self.end_headers()
-                case _:
-                    self.send_response(404)
-                    self.end_headers()
+            self.handle_put_transfers(paths)
         elif paths[0] == "items":
             self.handle_put_items(paths)
         elif paths[0] == "item_lines":
@@ -689,11 +665,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.end_headers()
         elif paths[0] == "transfers":
-            transfer_id = int(paths[1])
-            data_provider.fetch_transfer_pool().remove_transfer(transfer_id)
-            data_provider.fetch_transfer_pool().save()
-            self.send_response(200)
-            self.end_headers()
+            self.handle_delete_transfers(paths)
         elif paths[0] == "items":
             self.handle_delete_items(paths)
         elif paths[0] == "item_lines":
