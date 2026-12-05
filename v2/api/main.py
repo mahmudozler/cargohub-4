@@ -110,60 +110,68 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         parts = len(paths)
         if parts == 1:
             self.send_json(data_provider.fetch_item_line_pool().get_item_lines())
-        elif parts == 2:
-            item_line_id = int(paths[1])
-            self.send_json(data_provider.fetch_item_line_pool().get_item_line(item_line_id))
+            return
+        item_line = self.find_record(paths[1], data_provider.fetch_item_line_pool().get_item_line, "item line")
+        if item_line is None:
+            return
+        if parts == 2:
+            self.send_json(item_line)
         elif parts == 3 and paths[2] == "items":
-            item_line_id = int(paths[1])
-            self.send_json(data_provider.fetch_item_pool().get_items_for_item_line(item_line_id))
+            self.send_json(data_provider.fetch_item_pool().get_items_for_item_line(item_line["id"]))
+        else:
+            self.send_error_json(404, "Dit pad bestaat niet")
 
     def handle_get_suppliers(self, paths):
         """Handel GET /suppliers, /suppliers/{id} en /suppliers/{id}/items af."""
         parts = len(paths)
+        suppliers = data_provider.fetch_supplier_pool()
         if parts == 1:
-            self.send_json(data_provider.fetch_supplier_pool().get_suppliers())
-        elif parts == 2:
-            supplier_id = int(paths[1])
-            self.send_json(data_provider.fetch_supplier_pool().get_supplier(supplier_id))
+            self.send_json(suppliers.get_suppliers())
+            return
+        supplier = self.find_record(paths[1], suppliers.get_supplier, "supplier")
+        if supplier is None:
+            return
+        if parts == 2:
+            self.send_json(supplier)
         elif parts == 3 and paths[2] == "items":
-            supplier_id = int(paths[1])
-            self.send_json(data_provider.fetch_item_pool().get_items_for_supplier(supplier_id))
+            self.send_json(data_provider.fetch_item_pool().get_items_for_supplier(supplier["id"]))
         else:
-            self.send_response(404)
-            self.end_headers()
+            self.send_error_json(404, "Dit pad bestaat niet")
 
     def handle_get_shipments(self, paths):
         """Handel GET /shipments, /shipments/{id}, /shipments/{id}/orders en /shipments/{id}/items af."""
         parts = len(paths)
+        shipments = data_provider.fetch_shipment_pool()
         if parts == 1:
-            self.send_json(data_provider.fetch_shipment_pool().get_shipments())
-        elif parts == 2:
-            shipment_id = int(paths[1])
-            self.send_json(data_provider.fetch_shipment_pool().get_shipment(shipment_id))
+            self.send_json(shipments.get_shipments())
+            return
+        shipment = self.find_record(paths[1], shipments.get_shipment, "shipment")
+        if shipment is None:
+            return
+        if parts == 2:
+            self.send_json(shipment)
         elif parts == 3 and paths[2] == "orders":
-            shipment_id = int(paths[1])
-            self.send_json(data_provider.fetch_shipment_pool().get_order_ids_in_shipment(shipment_id))
+            self.send_json(shipments.get_order_ids_in_shipment(shipment["id"]))
         elif parts == 3 and paths[2] == "items":
-            shipment_id = int(paths[1])
-            self.send_json(data_provider.fetch_shipment_pool().get_items_in_shipment(shipment_id))
+            self.send_json(shipments.get_items_in_shipment(shipment["id"]))
         else:
-            self.send_response(404)
-            self.end_headers()
+            self.send_error_json(404, "Dit pad bestaat niet")
 
     def handle_get_item_types(self, paths):
         """Handel GET /item_types, /item_types/{id} en /item_types/{id}/items af."""
         parts = len(paths)
         if parts == 1:
             self.send_json(data_provider.fetch_item_type_pool().get_item_types())
-        elif parts == 2:
-            item_type_id = int(paths[1])
-            self.send_json(data_provider.fetch_item_type_pool().get_item_type(item_type_id))
+            return
+        item_type = self.find_record(paths[1], data_provider.fetch_item_type_pool().get_item_type, "item type")
+        if item_type is None:
+            return
+        if parts == 2:
+            self.send_json(item_type)
         elif parts == 3 and paths[2] == "items":
-            item_type_id = int(paths[1])
-            self.send_json(data_provider.fetch_item_pool().get_items_for_item_type(item_type_id))
+            self.send_json(data_provider.fetch_item_pool().get_items_for_item_type(item_type["id"]))
         else:
-            self.send_response(404)
-            self.end_headers()
+            self.send_error_json(404, "Dit pad bestaat niet")
 
     def handle_get_version_1(self, paths, user):
         if not auth_provider.has_access(user, paths, "get"):
@@ -346,7 +354,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 self.end_headers()
 
     def handle_post_items(self):
-        """POST /items: controleer de velden, voeg het item toe en sla het op."""
+        """POST /items: controleert de velden, voegt het item toe en slaat het op."""
         items = data_provider.fetch_item_pool()
         item = self.read_json_body()
         if item is None:
@@ -358,6 +366,38 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             return
         items.add_item(item)
         items.save()
+        self.send_response(201)
+        self.end_headers()
+
+    def handle_post_item_lines(self):
+        """POST /item_lines: controleert de velden, voegt de item line toe en slaat het op."""
+        item_lines = data_provider.fetch_item_line_pool()
+        item_line = self.read_json_body()
+        if item_line is None:
+            self.send_error_json(422, "De body moet geldige JSON zijn")
+            return
+        missing = item_lines.get_missing_fields(item_line)
+        if missing:
+            self.send_error_json(422, f"Deze velden ontbreken: {', '.join(missing)}")
+            return
+        item_lines.add_item_line(item_line)
+        item_lines.save()
+        self.send_response(201)
+        self.end_headers()
+
+    def handle_post_item_types(self):
+        """POST /item_types: controleert de velden, voegt het item type toe en slaat op."""
+        item_types = data_provider.fetch_item_type_pool()
+        item_type = self.read_json_body()
+        if item_type is None:
+            self.send_error_json(422, "De body moet geldige JSON zijn")
+            return
+        missing = item_types.get_missing_fields(item_type)
+        if missing:
+            self.send_error_json(422, f"Deze velden ontbreken: {', '.join(missing)}")
+            return
+        item_types.add_item_type(item_type)
+        item_types.save()
         self.send_response(201)
         self.end_headers()
 
@@ -394,13 +434,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         elif paths[0] == "items":
             self.handle_post_items()
         elif paths[0] == "item_lines":
-            content_length = int(self.headers["Content-Length"])
-            post_data = self.rfile.read(content_length)
-            new_item_line = json.loads(post_data.decode())
-            data_provider.fetch_item_line_pool().add_item_line(new_item_line)
-            data_provider.fetch_item_line_pool().save()
-            self.send_response(201)
-            self.end_headers()
+            self.handle_post_item_lines()
         elif paths[0] == "item_groups":
             content_length = int(self.headers["Content-Length"])
             post_data = self.rfile.read(content_length)
@@ -410,13 +444,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(201)
             self.end_headers()
         elif paths[0] == "item_types":
-            content_length = int(self.headers["Content-Length"])
-            post_data = self.rfile.read(content_length)
-            new_item_type = json.loads(post_data.decode())
-            data_provider.fetch_item_type_pool().add_item_type(new_item_type)
-            data_provider.fetch_item_type_pool().save()
-            self.send_response(201)
-            self.end_headers()
+            self.handle_post_item_types()
         elif paths[0] == "inventories":
             content_length = int(self.headers["Content-Length"])
             post_data = self.rfile.read(content_length)
@@ -429,8 +457,9 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             content_length = int(self.headers["Content-Length"])
             post_data = self.rfile.read(content_length)
             new_supplier = json.loads(post_data.decode())
-            data_provider.fetch_supplier_pool().add_supplier(new_supplier)
-            data_provider.fetch_supplier_pool().save()
+            suppliers = data_provider.fetch_supplier_pool()
+            suppliers.add_supplier(new_supplier)
+            suppliers.save()
             self.send_response(201)
             self.end_headers()
         elif paths[0] == "orders":
@@ -471,7 +500,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 self.end_headers()
 
     def handle_put_items(self, paths):
-        """PUT /items/id: controleer id en velden, vervang het item en sla op."""
+        """PUT /items/id: controleert id en velden, vervangt het item en slaat op."""
         if len(paths) != 2:
             self.send_error_json(404, "Dit pad bestaat niet")
             return
@@ -489,6 +518,50 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             return
         items.update_item(existing["id"], item)
         items.save()
+        self.send_response(200)
+        self.end_headers()
+
+    def handle_put_item_lines(self, paths):
+        """PUT /item_lines/id: controleert id en velden, vervangt de item line en slaat op."""
+        if len(paths) != 2:
+            self.send_error_json(404, "Dit pad bestaat niet")
+            return
+        item_lines = data_provider.fetch_item_line_pool()
+        existing = self.find_record(paths[1], item_lines.get_item_line, "item line")
+        if existing is None:
+            return
+        item_line = self.read_json_body()
+        if item_line is None:
+            self.send_error_json(422, "De body moet geldige JSON zijn")
+            return
+        missing = item_lines.get_missing_fields(item_line)
+        if missing:
+            self.send_error_json(422, f"Deze velden ontbreken: {', '.join(missing)}")
+            return
+        item_lines.update_item_line(existing["id"], item_line)
+        item_lines.save()
+        self.send_response(200)
+        self.end_headers()
+
+    def handle_put_item_types(self, paths):
+        """PUT /item_types/id: controleert id en velden, vervangt het item type en slaat op."""
+        if len(paths) != 2:
+            self.send_error_json(404, "Dit pad bestaat niet")
+            return
+        item_types = data_provider.fetch_item_type_pool()
+        existing = self.find_record(paths[1], item_types.get_item_type, "item type")
+        if existing is None:
+            return
+        item_type = self.read_json_body()
+        if item_type is None:
+            self.send_error_json(422, "De body moet geldige JSON zijn")
+            return
+        missing = item_types.get_missing_fields(item_type)
+        if missing:
+            self.send_error_json(422, f"Deze velden ontbreken: {', '.join(missing)}")
+            return
+        item_types.update_item_type(existing["id"], item_type)
+        item_types.save()
         self.send_response(200)
         self.end_headers()
 
@@ -573,14 +646,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         elif paths[0] == "items":
             self.handle_put_items(paths)
         elif paths[0] == "item_lines":
-            item_line_id = int(paths[1])
-            content_length = int(self.headers["Content-Length"])
-            post_data = self.rfile.read(content_length)
-            updated_item_line = json.loads(post_data.decode())
-            data_provider.fetch_item_line_pool().update_item_line(item_line_id, updated_item_line)
-            data_provider.fetch_item_line_pool().save()
-            self.send_response(200)
-            self.end_headers()
+            self.handle_put_item_lines(paths)
         elif paths[0] == "item_groups":
             item_group_id = int(paths[1])
             content_length = int(self.headers["Content-Length"])
@@ -591,14 +657,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.end_headers()
         elif paths[0] == "item_types":
-            item_type_id = int(paths[1])
-            content_length = int(self.headers["Content-Length"])
-            post_data = self.rfile.read(content_length)
-            updated_item_type = json.loads(post_data.decode())
-            data_provider.fetch_item_type_pool().update_item_type(item_type_id, updated_item_type)
-            data_provider.fetch_item_type_pool().save()
-            self.send_response(200)
-            self.end_headers()
+            self.handle_put_item_types(paths)
         elif paths[0] == "inventories":
             # Inventory rows are keyed on a composite (item_id, location_id); a
             # single surrogate id is not meaningful in the new schema.
@@ -609,8 +668,9 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             content_length = int(self.headers["Content-Length"])
             post_data = self.rfile.read(content_length)
             updated_supplier = json.loads(post_data.decode())
-            data_provider.fetch_supplier_pool().update_supplier(supplier_id, updated_supplier)
-            data_provider.fetch_supplier_pool().save()
+            suppliers = data_provider.fetch_supplier_pool()
+            suppliers.update_supplier(supplier_id, updated_supplier)
+            suppliers.save()
             self.send_response(200)
             self.end_headers()
         elif paths[0] == "orders":
@@ -681,7 +741,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 self.end_headers()
 
     def handle_delete_items(self, paths):
-        """DELETE /items/id: controleer het id, verwijder het item en sla op."""
+        """DELETE /items/id: controleert het id, verwijdert het item en slaat op."""
         if len(paths) != 2:
             self.send_error_json(404, "Dit pad bestaat niet")
             return
@@ -691,6 +751,34 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             return
         items.remove_item(existing["id"])
         items.save()
+        self.send_response(200)
+        self.end_headers()
+
+    def handle_delete_item_lines(self, paths):
+        """DELETE /item_lines/id: controleert het id, verwijderr de item line en slaar op."""
+        if len(paths) != 2:
+            self.send_error_json(404, "Dit pad bestaat niet")
+            return
+        item_lines = data_provider.fetch_item_line_pool()
+        existing = self.find_record(paths[1], item_lines.get_item_line, "item line")
+        if existing is None:
+            return
+        item_lines.remove_item_line(existing["id"])
+        item_lines.save()
+        self.send_response(200)
+        self.end_headers()
+
+    def handle_delete_item_types(self, paths):
+        """DELETE /item_types/id: controleert het id, verwijdert het item type en slaat op."""
+        if len(paths) != 2:
+            self.send_error_json(404, "Dit pad bestaat niet")
+            return
+        item_types = data_provider.fetch_item_type_pool()
+        existing = self.find_record(paths[1], item_types.get_item_type, "item type")
+        if existing is None:
+            return
+        item_types.remove_item_type(existing["id"])
+        item_types.save()
         self.send_response(200)
         self.end_headers()
 
@@ -720,11 +808,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         elif paths[0] == "items":
             self.handle_delete_items(paths)
         elif paths[0] == "item_lines":
-            item_line_id = int(paths[1])
-            data_provider.fetch_item_line_pool().remove_item_line(item_line_id)
-            data_provider.fetch_item_line_pool().save()
-            self.send_response(200)
-            self.end_headers()
+            self.handle_delete_item_lines(paths)
         elif paths[0] == "item_groups":
             item_group_id = int(paths[1])
             data_provider.fetch_item_group_pool().remove_item_group(item_group_id)
@@ -732,18 +816,15 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.end_headers()
         elif paths[0] == "item_types":
-            item_type_id = int(paths[1])
-            data_provider.fetch_item_type_pool().remove_item_type(item_type_id)
-            data_provider.fetch_item_type_pool().save()
-            self.send_response(200)
-            self.end_headers()
+            self.handle_delete_item_types(paths)
         elif paths[0] == "inventories":
             self.send_response(404)
             self.end_headers()
         elif paths[0] == "suppliers":
             supplier_id = int(paths[1])
-            data_provider.fetch_supplier_pool().remove_supplier(supplier_id)
-            data_provider.fetch_supplier_pool().save()
+            suppliers = data_provider.fetch_supplier_pool()
+            suppliers.remove_supplier(supplier_id)
+            suppliers.save()
             self.send_response(200)
             self.end_headers()
         elif paths[0] == "orders":
