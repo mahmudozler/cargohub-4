@@ -98,11 +98,25 @@ class Transfers(Base):
             })
 
     def remove_transfer(self, transfer_id):
-        for x in self.data:
-            if x["id"] == transfer_id:
-                self.data.remove(x)
-                break
-        data_provider.fetch_transfer_item_pool().remove_items_for_transfer(transfer_id)
+        index = self._index_of(transfer_id)
+        if index is None:
+            return
+        del self.data[index]
+        transfer_item_pool = data_provider.fetch_transfer_item_pool()
+        transfer_item_pool.remove_items_for_transfer(transfer_id)
+        transfer_item_pool.save()
+
+    def _index_of(self, transfer_id):
+        for index, transfer in enumerate(self.data):
+            if transfer["id"] == transfer_id:
+                return index
+        return None
+
+    @staticmethod
+    def _save_items_for_transfer(transfer_id, items):
+        transfer_item_pool = data_provider.fetch_transfer_item_pool()
+        transfer_item_pool.set_items_for_transfer(transfer_id, items)
+        transfer_item_pool.save()
 
     def _with_items(self, transfer):
         transfer = dict(transfer)
