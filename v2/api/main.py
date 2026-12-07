@@ -74,6 +74,17 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(201)
         self.end_headers()
 
+    def handle_put_warehouses(self, paths):
+        if len(paths) != 2:
+            self.send_response(404)
+            self.end_headers()
+            return
+        warehouses = data_provider.fetch_warehouse_pool()
+        warehouses.update_warehouse(int(paths[1]), self.read_json_body())
+        warehouses.save()
+        self.send_response(200)
+        self.end_headers()
+
     def handle_get_transfers(self, paths):
         parts = len(paths)
         if parts == 1:
