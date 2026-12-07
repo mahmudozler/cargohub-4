@@ -39,3 +39,4 @@ def has_access(user, paths, method):
     if resource not in access:
         return False
     perms = access[resource]
+    return perms.get(method, False)
