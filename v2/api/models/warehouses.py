@@ -24,11 +24,11 @@ class Warehouses(Base):
         self.data.append(warehouse)
 
     def update_warehouse(self, warehouse_id, warehouse):
+        index = self._index_of(warehouse_id)
+        if index is None:
+            return
         warehouse["updated_at"] = self.get_timestamp()
-        for i, existing in enumerate(self.data):
-            if existing["id"] == warehouse_id:
-                self.data[i] = warehouse
-                break
+        self.data[index] = warehouse
 
     def remove_warehouse(self, warehouse_id):
         for x in self.data:
