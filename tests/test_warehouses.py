@@ -100,4 +100,19 @@ def test_update_warehouse_bad_unknown_id(warehouses):
     assert warehouses.data == TEST_WAREHOUSES
 
 
+def test_remove_warehouse_good(warehouses, tmp_path):
+    warehouses.remove_warehouse(2)
+    warehouses.save()
+
+    reloaded = reload_warehouses(tmp_path)
+    assert reloaded.get_warehouse(2) is None
+    assert len(reloaded.data) == 2
+
+
+def test_remove_warehouse_bad_unknown_id(warehouses):
+    warehouses.remove_warehouse(99)
+
+    assert warehouses.data == TEST_WAREHOUSES
+
+
     assert empty_warehouses.data == []
