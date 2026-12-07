@@ -53,3 +53,23 @@ def test_get_warehouses_does_not_change_stored_data(warehouses):
     warehouses.get_warehouse(1)
 
     assert warehouses.data == TEST_WAREHOUSES
+
+
+NEW_WAREHOUSE = {"id": 4, "code": "WH004", "name": "Breda", "city": "Breda"}
+UPDATED_WAREHOUSE_2 = {"id": 2, "code": "WH002", "name": "Changed", "city": "Utrecht"}
+
+
+def reload_warehouses(tmp_path):
+    return Warehouses(str(tmp_path) + os.sep)
+
+
+def test_add_warehouse_good(warehouses, tmp_path):
+    warehouses.add_warehouse(dict(NEW_WAREHOUSE))
+    warehouses.save()
+
+    new_warehouse = reload_warehouses(tmp_path).get_warehouse(4)
+    assert new_warehouse["name"] == "Breda"
+    assert "created_at" in new_warehouse and "updated_at" in new_warehouse
+
+
+    assert empty_warehouses.data == []
