@@ -244,15 +244,16 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         parts = len(paths)
         if parts == 1:
             self.send_json(data_provider.fetch_item_type_pool().get_item_types())
-        elif parts == 2:
-            item_type_id = int(paths[1])
-            self.send_json(data_provider.fetch_item_type_pool().get_item_type(item_type_id))
+            return
+        item_type = self.find_record(paths[1], data_provider.fetch_item_type_pool().get_item_type, "item type")
+        if item_type is None:
+            return
+        if parts == 2:
+            self.send_json(item_type)
         elif parts == 3 and paths[2] == "items":
-            item_type_id = int(paths[1])
-            self.send_json(data_provider.fetch_item_pool().get_items_for_item_type(item_type_id))
+            self.send_json(data_provider.fetch_item_pool().get_items_for_item_type(item_type["id"]))
         else:
-            self.send_response(404)
-            self.end_headers()
+            self.send_error_json(404, "Dit pad bestaat niet")
 
     def handle_get_version_1(self, paths, user):
         if not auth_provider.has_access(user, paths, "get"):
@@ -382,7 +383,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 self.end_headers()
 
     def handle_post_items(self):
-        """POST /items: controleer de velden, voeg het item toe en sla het op."""
+        """POST /items: controleert de velden, voegt het item toe en slaat het op."""
         items = data_provider.fetch_item_pool()
         item = self.read_json_body()
         if item is None:
@@ -394,6 +395,22 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             return
         items.add_item(item)
         items.save()
+        self.send_response(201)
+        self.end_headers()
+
+    def handle_post_item_types(self):
+        """POST /item_types: controleert de velden, voegt het item type toe en slaat op."""
+        item_types = data_provider.fetch_item_type_pool()
+        item_type = self.read_json_body()
+        if item_type is None:
+            self.send_error_json(422, "De body moet geldige JSON zijn")
+            return
+        missing = item_types.get_missing_fields(item_type)
+        if missing:
+            self.send_error_json(422, f"Deze velden ontbreken: {', '.join(missing)}")
+            return
+        item_types.add_item_type(item_type)
+        item_types.save()
         self.send_response(201)
         self.end_headers()
 
@@ -433,13 +450,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(201)
             self.end_headers()
         elif paths[0] == "item_types":
-            content_length = int(self.headers["Content-Length"])
-            post_data = self.rfile.read(content_length)
-            new_item_type = json.loads(post_data.decode())
-            data_provider.fetch_item_type_pool().add_item_type(new_item_type)
-            data_provider.fetch_item_type_pool().save()
-            self.send_response(201)
-            self.end_headers()
+            self.handle_post_item_types()
         elif paths[0] == "inventories":
             content_length = int(self.headers["Content-Length"])
             post_data = self.rfile.read(content_length)
@@ -495,7 +506,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 self.end_headers()
 
     def handle_put_items(self, paths):
-        """PUT /items/id: controleer id en velden, vervang het item en sla op."""
+        """PUT /items/id: controleert id en velden, vervangt het item en slaat op."""
         if len(paths) != 2:
             self.send_error_json(404, "Dit pad bestaat niet")
             return
@@ -513,6 +524,28 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             return
         items.update_item(existing["id"], item)
         items.save()
+        self.send_response(200)
+        self.end_headers()
+
+    def handle_put_item_types(self, paths):
+        """PUT /item_types/id: controleert id en velden, vervangt het item type en slaat op."""
+        if len(paths) != 2:
+            self.send_error_json(404, "Dit pad bestaat niet")
+            return
+        item_types = data_provider.fetch_item_type_pool()
+        existing = self.find_record(paths[1], item_types.get_item_type, "item type")
+        if existing is None:
+            return
+        item_type = self.read_json_body()
+        if item_type is None:
+            self.send_error_json(422, "De body moet geldige JSON zijn")
+            return
+        missing = item_types.get_missing_fields(item_type)
+        if missing:
+            self.send_error_json(422, f"Deze velden ontbreken: {', '.join(missing)}")
+            return
+        item_types.update_item_type(existing["id"], item_type)
+        item_types.save()
         self.send_response(200)
         self.end_headers()
 
@@ -555,14 +588,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.end_headers()
         elif paths[0] == "item_types":
-            item_type_id = int(paths[1])
-            content_length = int(self.headers["Content-Length"])
-            post_data = self.rfile.read(content_length)
-            updated_item_type = json.loads(post_data.decode())
-            data_provider.fetch_item_type_pool().update_item_type(item_type_id, updated_item_type)
-            data_provider.fetch_item_type_pool().save()
-            self.send_response(200)
-            self.end_headers()
+            self.handle_put_item_types(paths)
         elif paths[0] == "inventories":
             # Inventory rows are keyed on a composite (item_id, location_id); a
             # single surrogate id is not meaningful in the new schema.
@@ -646,7 +672,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 self.end_headers()
 
     def handle_delete_items(self, paths):
-        """DELETE /items/id: controleer het id, verwijder het item en sla op."""
+        """DELETE /items/id: controleert het id, verwijdert het item en slaat op."""
         if len(paths) != 2:
             self.send_error_json(404, "Dit pad bestaat niet")
             return
@@ -656,6 +682,20 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             return
         items.remove_item(existing["id"])
         items.save()
+        self.send_response(200)
+        self.end_headers()
+
+    def handle_delete_item_types(self, paths):
+        """DELETE /item_types/id: controleert het id, verwijdert het item type en slaat op."""
+        if len(paths) != 2:
+            self.send_error_json(404, "Dit pad bestaat niet")
+            return
+        item_types = data_provider.fetch_item_type_pool()
+        existing = self.find_record(paths[1], item_types.get_item_type, "item type")
+        if existing is None:
+            return
+        item_types.remove_item_type(existing["id"])
+        item_types.save()
         self.send_response(200)
         self.end_headers()
 
@@ -689,11 +729,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.end_headers()
         elif paths[0] == "item_types":
-            item_type_id = int(paths[1])
-            data_provider.fetch_item_type_pool().remove_item_type(item_type_id)
-            data_provider.fetch_item_type_pool().save()
-            self.send_response(200)
-            self.end_headers()
+            self.handle_delete_item_types(paths)
         elif paths[0] == "inventories":
             self.send_response(404)
             self.end_headers()
