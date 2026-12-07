@@ -115,4 +115,7 @@ def test_remove_warehouse_bad_unknown_id(warehouses):
     assert warehouses.data == TEST_WAREHOUSES
 
 
+def test_remove_warehouse_empty(empty_warehouses):
+    empty_warehouses.remove_warehouse(1)
+
     assert empty_warehouses.data == []
