@@ -87,4 +87,17 @@ def test_update_warehouse_good(warehouses, tmp_path):
     assert "updated_at" in updated
 
 
+def test_update_warehouse_other_warehouses_unchanged(warehouses):
+    warehouses.update_warehouse(2, dict(UPDATED_WAREHOUSE_2))
+
+    assert warehouses.data[0] == TEST_WAREHOUSES[0]
+    assert warehouses.data[2] == TEST_WAREHOUSES[2]
+
+
+def test_update_warehouse_bad_unknown_id(warehouses):
+    warehouses.update_warehouse(99, {"id": 99, "name": "Nowhere"})
+
+    assert warehouses.data == TEST_WAREHOUSES
+
+
     assert empty_warehouses.data == []
