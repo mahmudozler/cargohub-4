@@ -72,4 +72,19 @@ def test_add_warehouse_good(warehouses, tmp_path):
     assert "created_at" in new_warehouse and "updated_at" in new_warehouse
 
 
+def test_add_warehouse_bad_not_saved_without_save(warehouses, tmp_path):
+    warehouses.add_warehouse(dict(NEW_WAREHOUSE))
+
+    assert reload_warehouses(tmp_path).get_warehouse(4) is None
+
+
+def test_update_warehouse_good(warehouses, tmp_path):
+    warehouses.update_warehouse(2, dict(UPDATED_WAREHOUSE_2))
+    warehouses.save()
+
+    updated = reload_warehouses(tmp_path).get_warehouse(2)
+    assert updated["name"] == "Changed"
+    assert "updated_at" in updated
+
+
     assert empty_warehouses.data == []
