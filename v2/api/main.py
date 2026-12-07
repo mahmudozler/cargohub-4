@@ -85,6 +85,13 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.end_headers()
 
+    def handle_delete_warehouses(self, paths):
+        warehouses = data_provider.fetch_warehouse_pool()
+        warehouses.remove_warehouse(int(paths[1]))
+        warehouses.save()
+        self.send_response(200)
+        self.end_headers()
+
     def handle_get_transfers(self, paths):
         parts = len(paths)
         if parts == 1:
