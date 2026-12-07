@@ -665,11 +665,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             return
         if paths[0] == "warehouses":
-            warehouse_id = int(paths[1])
-            data_provider.fetch_warehouse_pool().remove_warehouse(warehouse_id)
-            data_provider.fetch_warehouse_pool().save()
-            self.send_response(200)
-            self.end_headers()
+            self.handle_delete_warehouses(paths)
         elif paths[0] == "locations":
             location_id = int(paths[1])
             data_provider.fetch_location_pool().remove_location(location_id)
