@@ -67,6 +67,13 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             warehouse_id = int(paths[1])
             self.send_json(data_provider.fetch_location_pool().get_locations_in_warehouse(warehouse_id))
 
+    def handle_post_warehouses(self):
+        warehouses = data_provider.fetch_warehouse_pool()
+        warehouses.add_warehouse(self.read_json_body())
+        warehouses.save()
+        self.send_response(201)
+        self.end_headers()
+
     def handle_get_transfers(self, paths):
         parts = len(paths)
         if parts == 1:
