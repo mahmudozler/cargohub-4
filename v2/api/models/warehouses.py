@@ -31,9 +31,16 @@ class Warehouses(Base):
         self.data[index] = warehouse
 
     def remove_warehouse(self, warehouse_id):
-        for x in self.data:
-            if x["id"] == warehouse_id:
-                self.data.remove(x)
+        index = self._index_of(warehouse_id)
+        if index is None:
+            return
+        del self.data[index]
+
+    def _index_of(self, warehouse_id):
+        for index, warehouse in enumerate(self.data):
+            if warehouse["id"] == warehouse_id:
+                return index
+        return None
 
     def load(self, is_debug):
         if is_debug:
