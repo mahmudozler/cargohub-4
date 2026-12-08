@@ -18,8 +18,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Test-tools installeren
-        run: pip install pytest pytest-cov
+      - name: Dependencies installeren
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r v2/requirements.txt
+          pip install pytest pytest-cov
 
       - name: Unit tests draaien met coverage
         # test_get_all_endpoints.py slaan we over: duurt tering lang
