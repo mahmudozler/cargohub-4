@@ -2,13 +2,12 @@ import http.server
 import json
 import socketserver
 import sys
-
-from database.database import SessionLocal
-
-from processors import notification_processor
-from providers import auth_provider, data_provider
+import traceback
 
 from models.clients import Clients
+from processors import notification_processor
+from providers import auth_provider, data_provider
+from database.database import SessionLocal
 
 
 class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
@@ -654,8 +653,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.end_headers()
 
-            except Exception as error:
-                import traceback
+            except Exception as error: # pylint: disable=broad-exception-caught
                 traceback.print_exc(file=sys.stderr)
                 body = json.dumps({"error": str(error)}).encode("utf-8")
                 self.send_response(500)
