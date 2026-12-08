@@ -3,18 +3,42 @@ import json
 import socketserver
 import sys
 import traceback
+import time
+from collections import defaultdict, deque
+
 
 from models.clients import Clients
 from processors import notification_processor
 from providers import auth_provider, data_provider
 from database.database import SessionLocal
 
-
 # Max grootte van een requestbody
 MAX_BODY_SIZE = 1_000_000
 
+# Rate limiting: max verzoeken per 60 seconden per IPadres. Daarboven > 429.
+RATE_LIMIT_REQUESTS = 100
+RATE_LIMIT_WINDOW_SEC = 60
+_request_times = defaultdict(deque)  # tijdstippen van de laatste verzoeken
 
 class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
+
+    def rate_limited(self):
+        """Stuurt 429 als dit IPadres te veel verzoeken doet en geeft dan True."""
+        now = time.monotonic()
+        times = _request_times[self.client_address[0]]
+        while times and now - times[0] > RATE_LIMIT_WINDOW_SEC:
+            times.popleft()  # verzoeken ouder dan het venster tellen niet meer mee
+        if len(times) >= RATE_LIMIT_REQUESTS:
+            retry_after = int(RATE_LIMIT_WINDOW_SEC - (now - times[0])) + 1
+            self.send_response(429)
+            self.send_header("Content-type", "application/json")
+            self.send_header("Retry-After", str(retry_after))
+            self.end_headers()
+            message = f"Te veel verzoeken, probeer het over {retry_after} seconden opnieuw"
+            self.wfile.write(json.dumps({"error": message}).encode("utf-8"))
+            return True
+        times.append(now)
+        return False
 
     def send_json(self, data):
         """Stuur data terug als json met status 200."""
@@ -404,6 +428,8 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
 
     def do_GET(self):
+        if self.rate_limited():
+            return
         api_key = self.headers.get("API_KEY")
         user = auth_provider.get_user(api_key)
         if user is None:
@@ -530,6 +556,8 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
 
     def do_POST(self):
+        if self.rate_limited():
+            return
         api_key = self.headers.get("API_KEY")
         user = auth_provider.get_user(api_key)
         if user is None:
@@ -715,6 +743,8 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
 
     def do_PUT(self):
+        if self.rate_limited():
+            return
         api_key = self.headers.get("API_KEY")
         user = auth_provider.get_user(api_key)
         if user is None:
@@ -828,6 +858,8 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
 
     def do_DELETE(self):
+        if self.rate_limited():
+            return
         api_key = self.headers.get("API_KEY")
         user = auth_provider.get_user(api_key)
         if user is None:
