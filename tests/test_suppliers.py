@@ -22,7 +22,7 @@ TEST_SUPPLIERS = [
 TEST_API_KEY = "test-key"
 TEST_USERS = [
     {
-        "api_key": TEST_API_KEY,
+        "api_key_hash": auth_provider.hash_key(TEST_API_KEY),
         "app": "test",
         "endpoint_access": {
             "suppliers": {"get": True, "post": True, "put": True, "delete": True},
