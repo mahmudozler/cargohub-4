@@ -56,6 +56,20 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(404)
             self.end_headers()
 
+    def handle_get_transfers(self, paths):
+        parts = len(paths)
+        if parts == 1:
+            self.send_json(data_provider.fetch_transfer_pool().get_transfers())
+        elif parts == 2:
+            transfer_id = int(paths[1])
+            self.send_json(data_provider.fetch_transfer_pool().get_transfer(transfer_id))
+        elif parts == 3 and paths[2] == "items":
+            transfer_id = int(paths[1])
+            self.send_json(data_provider.fetch_transfer_pool().get_items_in_transfer(transfer_id))
+        else:
+            self.send_response(404)
+            self.end_headers()
+
     def handle_get_warehouses(self, paths):
         parts = len(paths)
         if parts == 1:
@@ -66,6 +80,9 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         elif parts == 3 and paths[2] == "locations":
             warehouse_id = int(paths[1])
             self.send_json(data_provider.fetch_location_pool().get_locations_in_warehouse(warehouse_id))
+        else:
+            self.send_response(404)
+            self.end_headers()
 
     def handle_post_warehouses(self):
         warehouses = data_provider.fetch_warehouse_pool()
@@ -91,20 +108,6 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         warehouses.save()
         self.send_response(200)
         self.end_headers()
-
-    def handle_get_transfers(self, paths):
-        parts = len(paths)
-        if parts == 1:
-            self.send_json(data_provider.fetch_transfer_pool().get_transfers())
-        elif parts == 2:
-            transfer_id = int(paths[1])
-            self.send_json(data_provider.fetch_transfer_pool().get_transfer(transfer_id))
-        elif parts == 3 and paths[2] == "items":
-            transfer_id = int(paths[1])
-            self.send_json(data_provider.fetch_transfer_pool().get_items_in_transfer(transfer_id))
-        else:
-            self.send_response(404)
-            self.end_headers()
 
     def handle_post_orders(self):
         orders = data_provider.fetch_order_pool()
