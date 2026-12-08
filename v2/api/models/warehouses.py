@@ -1,5 +1,3 @@
-import json
-
 from models.base import Base
 
 WAREHOUSES = []
@@ -13,9 +11,9 @@ class Warehouses(Base):
         return self.data
 
     def get_warehouse(self, warehouse_id):
-        for x in self.data:
-            if x["id"] == warehouse_id:
-                return x
+        for warehouse in self.data:
+            if warehouse["id"] == warehouse_id:
+                return warehouse
         return None
 
     def add_warehouse(self, warehouse):
@@ -24,26 +22,23 @@ class Warehouses(Base):
         self.data.append(warehouse)
 
     def update_warehouse(self, warehouse_id, warehouse):
+        index = self._index_of(warehouse_id)
+        if index is None:
+            return
         warehouse["updated_at"] = self.get_timestamp()
-        for i in range(len(self.data)):
-            if self.data[i]["id"] == warehouse_id:
-                self.data[i] = warehouse
-                break
+        self.data[index] = warehouse
 
     def remove_warehouse(self, warehouse_id):
-        for x in self.data:
-            if x["id"] == warehouse_id:
-                self.data.remove(x)
+        index = self._index_of(warehouse_id)
+        if index is None:
+            return
+        del self.data[index]
+
+    def _index_of(self, warehouse_id):
+        for index, warehouse in enumerate(self.data):
+            if warehouse["id"] == warehouse_id:
+                return index
+        return None
 
     def load(self, is_debug):
-        if is_debug:
-            self.data = WAREHOUSES
-        else:
-            f = open(self.data_path, "r")
-            self.data = json.load(f)
-            f.close()
-
-    def save(self):
-        f = open(self.data_path, "w")
-        json.dump(self.data, f)
-        f.close()
+        self.load_json(is_debug, WAREHOUSES)

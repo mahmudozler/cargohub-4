@@ -1,6 +1,6 @@
 [
   {
-    "api_key": "d4s2a0b0a1n4a0l0y7t",
+    "api_key_hash": "669b8766d96afed78300187e89e2035281521e821f32031faf2bf79f96f33df9",
     "app": "analytics_dashboard",
     "endpoint_access": {
       "warehouses": {
@@ -78,7 +78,7 @@
     }
   },
   {
-    "api_key": "s8m3a9r2t7g1l4a5s0s",
+    "api_key_hash": "9967325bf2d4bf2ae7051131d76fe8f96f6d3f1298bea76b7c6789335bc9fb12",
     "app": "smartglass_reader",
     "endpoint_access": {
       "warehouses": {
@@ -156,7 +156,7 @@
     }
   },
   {
-    "api_key": "o3r5d4e2r1p6i8c0k0e",
+    "api_key_hash": "c33aba3ad0ba9e81d07ed6fa103fd1f4ea939e86212121988ca6ec48ed9b5c3f",
     "app": "order_picker",
     "endpoint_access": {
       "warehouses": {
@@ -234,7 +234,7 @@
     }
   },
   {
-    "api_key": "r2e4c6e8i0v3i5n7g9s",
+    "api_key_hash": "73d0e2c55f8411524eb2b5d4fbbecd853fd5c302e4d5ac0c0a88b5a36913a989",
     "app": "receiving_station",
     "endpoint_access": {
       "warehouses": {
@@ -312,7 +312,7 @@
     }
   },
   {
-    "api_key": "s1h3i5p7p9i2n4g6s8t",
+    "api_key_hash": "7d272184c40cf74cba614b11ce8414151f3dfc90164c55b833ddbb7cb8c37a27",
     "app": "shipping_station",
     "endpoint_access": {
       "warehouses": {
@@ -390,7 +390,7 @@
     }
   },
   {
-    "api_key": "f4a5c6i7l8i9t0y1m2a3n4a5g6",
+    "api_key_hash": "6327f8f042473dfe41f982647344e31a9a1d5ca2a27c40f8f93e82db62561d2a",
     "app": "facility_management",
     "endpoint_access": {
       "warehouses": {
