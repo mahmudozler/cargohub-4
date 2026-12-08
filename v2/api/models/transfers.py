@@ -1,5 +1,3 @@
-import json
-
 from models.base import Base
 from providers import data_provider
 
@@ -124,12 +122,4 @@ class Transfers(Base):
         return transfer
 
     def load(self, is_debug):
-        if is_debug:
-            self.data = TRANSFERS
-        else:
-            with open(self.data_path, "r", encoding="utf-8") as f:
-                self.data = json.load(f)
-
-    def save(self):
-        with open(self.data_path, "w", encoding="utf-8") as f:
-            json.dump(self.data, f)
+        self.load_json(is_debug, TRANSFERS)
