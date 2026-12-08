@@ -1,9 +1,12 @@
 from datetime import datetime
 from typing import Any
 
-from database.models import Client
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from database.models import Client
+
+
 
 
 class Clients:

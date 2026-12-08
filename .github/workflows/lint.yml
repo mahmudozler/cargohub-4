@@ -33,14 +33,6 @@ jobs:
               with:
                   files: "**/*.py"
 
-            - name: Debug Python imports
-              env:
-                  PYTHONPATH: ${{ github.workspace }}/v2/api
-              run: |
-                  python -c "import sys; print(sys.path)"
-                  python -c "import models.clients; print(models.clients.__file__)"
-                  python -c "import database.database; print(database.database.__file__)"
-
             - name: Pylint op gewijzigde bestanden
               if: steps.changed-files.outputs.any_changed == 'true'
               env:
