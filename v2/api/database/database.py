@@ -1,8 +1,17 @@
 
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-DATABASE_URL = "postgresql+psycopg://admin:admin@145.24.237.163:8001/cargohub"
+load_dotenv(Path(__file__).resolve().parents[3] / ".env")
+
+DATABASE_URL = os.getenv("DATABASE_URL")
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL must be set in the environment or the repository .env file")
+
 # host all  all  0.0.0.0/0  scram-sha-256 - weg wanneer proj op server staat
 
 engine = create_engine(

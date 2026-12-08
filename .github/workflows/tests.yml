@@ -8,7 +8,10 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-latest
-
+    
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    
     steps:
       - name: Code ophalen
         uses: actions/checkout@v4
