@@ -3,8 +3,11 @@ import json
 import socketserver
 import sys
 import traceback
+rate-limiting
 import time
 from collections import defaultdict, deque
+
+main
 
 from models.clients import Clients
 from processors import notification_processor
@@ -15,12 +18,14 @@ from database.database import SessionLocal
 # Max grootte van een requestbody
 MAX_BODY_SIZE = 1_000_000
 
+rate-limiting
 
 # Rate limiting: max verzoeken per 60 seconden per IPadres. Daarboven > 429.
 RATE_LIMIT_REQUESTS = 100
 RATE_LIMIT_WINDOW_SEC = 60
 _request_times = defaultdict(deque)  # tijdstippen van de laatste verzoeken
 
+main
 
 class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
 
