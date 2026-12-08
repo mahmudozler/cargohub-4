@@ -3,7 +3,8 @@ import json
 import socketserver
 import sys
 
-from database.database import SessionLocal
+from api.database.database import SessionLocal
+
 from processors import notification_processor
 from providers import auth_provider, data_provider
 
@@ -309,7 +310,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 case 1:
                     client_pool = Clients(SessionLocal())
                     clients = client_pool.get_clients()
-                    
+
                     self.send_response(200)
                     self.send_header("Content-type", "application/json")
                     self.end_headers()
