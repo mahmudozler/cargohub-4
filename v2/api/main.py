@@ -1,13 +1,39 @@
 import socketserver
 import http.server
 import json
+import time
+from collections import defaultdict, deque
 
 from providers import auth_provider
 from providers import data_provider
 
 from processors import notification_processor
 
+# Rate limiting: max verzoeken per 60 seconden per IPadres. Daarboven > 429.
+RATE_LIMIT_REQUESTS = 100
+RATE_LIMIT_WINDOW_SEC = 60
+_request_times = defaultdict(deque)  # tijdstippen van de laatste verzoeken
+
+
 class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
+
+    def rate_limited(self):
+        """Stuurt 429 als dit IPadres te veel verzoeken doet en geeft dan True."""
+        now = time.monotonic()
+        times = _request_times[self.client_address[0]]
+        while times and now - times[0] > RATE_LIMIT_WINDOW_SEC:
+            times.popleft()  # verzoeken ouder dan het venster tellen niet meer mee
+        if len(times) >= RATE_LIMIT_REQUESTS:
+            retry_after = int(RATE_LIMIT_WINDOW_SEC - (now - times[0])) + 1
+            self.send_response(429)
+            self.send_header("Content-type", "application/json")
+            self.send_header("Retry-After", str(retry_after))
+            self.end_headers()
+            message = f"Te veel verzoeken, probeer het over {retry_after} seconden opnieuw"
+            self.wfile.write(json.dumps({"error": message}).encode("utf-8"))
+            return True
+        times.append(now)
+        return False
 
     def send_json(self, data):
         """Stuur data terug als json met status 200."""
@@ -52,20 +78,6 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         elif parts == 3 and paths[2] == "items":
             order_id = int(paths[1])
             self.send_json(data_provider.fetch_order_pool().get_items_in_order(order_id))
-        else:
-            self.send_response(404)
-            self.end_headers()
-
-    def handle_get_transfers(self, paths):
-        parts = len(paths)
-        if parts == 1:
-            self.send_json(data_provider.fetch_transfer_pool().get_transfers())
-        elif parts == 2:
-            transfer_id = int(paths[1])
-            self.send_json(data_provider.fetch_transfer_pool().get_transfer(transfer_id))
-        elif parts == 3 and paths[2] == "items":
-            transfer_id = int(paths[1])
-            self.send_json(data_provider.fetch_transfer_pool().get_items_in_transfer(transfer_id))
         else:
             self.send_response(404)
             self.end_headers()
@@ -218,7 +230,35 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                     self.send_response(404)
                     self.end_headers()
         elif paths[0] == "transfers":
-            self.handle_get_transfers(paths)
+            parts = len(paths)
+            match parts:
+                case 1:
+                    transfers = data_provider.fetch_transfer_pool().get_transfers()
+                    self.send_response(200)
+                    self.send_header("Content-type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(json.dumps(transfers).encode("utf-8"))
+                case 2:
+                    transfer_id = int(paths[1])
+                    transfer = data_provider.fetch_transfer_pool().get_transfer(transfer_id)
+                    self.send_response(200)
+                    self.send_header("Content-type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(json.dumps(transfer).encode("utf-8"))
+                case 3:
+                    if paths[2] == "items":
+                        transfer_id = int(paths[1])
+                        items = data_provider.fetch_transfer_pool().get_items_in_transfer(transfer_id)
+                        self.send_response(200)
+                        self.send_header("Content-type", "application/json")
+                        self.end_headers()
+                        self.wfile.write(json.dumps(items).encode("utf-8"))
+                    else:
+                        self.send_response(404)
+                        self.end_headers()
+                case _:
+                    self.send_response(404)
+                    self.end_headers()
         elif paths[0] == "items":
             self.handle_get_items(paths)
         elif paths[0] == "item_lines":
@@ -310,6 +350,8 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
 
     def do_GET(self):
+        if self.rate_limited():
+            return
         api_key = self.headers.get("API_KEY")
         user = auth_provider.get_user(api_key)
         if user is None:
@@ -446,6 +488,8 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
 
     def do_POST(self):
+        if self.rate_limited():
+            return
         api_key = self.headers.get("API_KEY")
         user = auth_provider.get_user(api_key)
         if user is None:
@@ -672,6 +716,8 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
 
     def do_PUT(self):
+        if self.rate_limited():
+            return
         api_key = self.headers.get("API_KEY")
         user = auth_provider.get_user(api_key)
         if user is None:
@@ -782,6 +828,8 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
 
     def do_DELETE(self):
+        if self.rate_limited():
+            return
         api_key = self.headers.get("API_KEY")
         user = auth_provider.get_user(api_key)
         if user is None:
