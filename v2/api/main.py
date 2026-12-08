@@ -10,6 +10,10 @@ from providers import auth_provider, data_provider
 from database.database import SessionLocal
 
 
+# Max grootte van een requestbody
+MAX_BODY_SIZE = 1_000_000
+
+
 class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
 
     def send_json(self, data):
@@ -27,6 +31,23 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         except (TypeError, ValueError):
             return None
         return body if isinstance(body, dict) else None
+
+    def body_too_large(self):
+        """Stuurt 413 als debody groter is dan MAX_BODY_SIZE."""
+        length_text = self.headers.get("Content-Length")
+        if length_text is None:
+            return False
+        try:
+            length = int(length_text)
+        except ValueError:
+            length = -1
+        if length < 0:
+            self.send_error_json(400, "Ongeldige Content-Length")
+            return True
+        if length > MAX_BODY_SIZE:
+            self.send_error_json(413, f"De body mag maximaal {MAX_BODY_SIZE} bytes zijn")
+            return True
+        return False
 
     def send_error_json(self, status, message):
         """Stuur een foutmelding terug."""
@@ -517,6 +538,8 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         else:
             try:
                 paths = self.path.split("/")
+                if self.body_too_large():
+                    return
                 if len(paths) > 3 and paths[1] == "api" and paths[2] == "v1":
                     self.handle_post_version_1(paths[3:], user)
             except Exception:  # pylint: disable=broad-exception-caught  # any error -> 500
@@ -700,6 +723,8 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         else:
             try:
                 paths = self.path.split("/")
+                if self.body_too_large():
+                    return
                 if len(paths) > 3 and paths[1] == "api" and paths[2] == "v1":
                     self.handle_put_version_1(paths[3:], user)
             except Exception:  # pylint: disable=broad-exception-caught  # any error -> 500
