@@ -3,12 +3,12 @@ import json
 import socketserver
 import sys
 
-from api.database.database import SessionLocal
+from database.database import SessionLocal
 
 from processors import notification_processor
 from providers import auth_provider, data_provider
 
-from v2.api.models.clients import Clients
+from models.clients import Clients
 
 
 class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
