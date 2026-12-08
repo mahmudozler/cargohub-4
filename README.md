@@ -210,6 +210,18 @@ Open a terminal in the root directory of the CargoHub repository.
 
 <li>
 
+Create a .env file
+
+Create a file named .env in the root directory of your repository and add your database connection string:
+
+DATABASE_URL=your_database_connection_string
+
+Replace the placeholder with the actual connection string provided for the CargoHub database.
+
+</li>
+
+<li>
+
 **Activate the virtual environment**
 
 ```bash
@@ -248,7 +260,7 @@ Once the application has started, the API is accessible at:
 
 http://localhost:8000
 
-For the use of certain endpoints, the application connects to the remotely hosted CargoHub database using the connection string provided in `v2/api/database/database.py`.
+The application reads the database connection string from the DATABASE_URL environment variable, which is loaded from your local .env file.
 
 Make sure you have an active internet connection to access the database.
 
