@@ -10,7 +10,7 @@ router = APIRouter(
 )
 
 ITEM_EXAMPLE = {
-    "id": 11721,
+    "id": 601,
     "code": "DEMO123",
     "description": "Demo item",
     "item_line_id": 1,
