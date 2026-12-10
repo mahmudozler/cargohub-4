@@ -13,7 +13,7 @@ def require_access(resource):
         user = auth_provider.get_user(api_key)
         if user is None:
             raise HTTPException(status_code=401, detail="Geen geldige API key")
-        method = request.method.lower()  
+        method = request.method.lower()
         if not auth_provider.has_access(user, [resource], method):
             raise HTTPException(status_code=403, detail="Geen rechten voor deze actie")
         return user
