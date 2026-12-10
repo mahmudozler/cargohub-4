@@ -27,11 +27,11 @@ async def lifespan(_app):
 
 app = FastAPI(title="CargoHub API", version="2.0", lifespan=lifespan)
 
-# Elke resource is een router. 
+# Elke resource is een router.
 app.include_router(items.router, prefix="/api/v2")
 
 
-# Middleware: gebeurt bij elk verzoek, voor de route 
+# Middleware: gebeurt bij elk verzoek, voor de route
 
 @app.middleware("http")
 async def rate_limit(request: Request, call_next):
@@ -66,7 +66,7 @@ async def limit_body_size(request: Request, call_next):
     return await call_next(request)
 
 
-# Foutmeldingen: altijd {error: ...} net als in de oude main.py 
+# Foutmeldingen: altijd {error: ...} net als in de oude main.py
 
 @app.exception_handler(StarletteHTTPException)
 async def http_error(_request, exc):
