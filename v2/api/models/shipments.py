@@ -54,7 +54,9 @@ class Shipments(Base):
         shipment["created_at"] = self.get_timestamp()
         shipment["updated_at"] = self.get_timestamp()
         self.data.append(shipment)
-        data_provider.fetch_shipment_item_pool().set_items_for_shipment(shipment["id"], items)
+        shipment_items = data_provider.fetch_shipment_item_pool()
+        shipment_items.set_items_for_shipment(shipment["id"], items)
+        shipment_items.save()
 
     def update_shipment(self, shipment_id, shipment):
         items = shipment.pop("items", None)
