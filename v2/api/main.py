@@ -13,10 +13,10 @@ from providers import auth_provider, data_provider
 from database.database import SessionLocal
 
 # Max grootte van een requestbody
-MAX_BODY_SIZE = 1000
+MAX_BODY_SIZE = 1_000_000
 
 # Rate limiting: max verzoeken per 60 seconden per IPadres. Daarboven > 429.
-RATE_LIMIT_REQUESTS = 5
+RATE_LIMIT_REQUESTS = 100
 RATE_LIMIT_WINDOW_SEC = 60
 _request_times = defaultdict(deque)  # tijdstippen van de laatste verzoeken
 
