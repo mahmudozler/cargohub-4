@@ -50,7 +50,10 @@ def data_folder(tmp_path, monkeypatch):
 
 def send_request(method, path, body=None):
     """Stuur een request naar de API zonder server en geef de statuscode terug."""
-    data = b"" if body is None else json.dumps(body).encode("utf-8")
+    if isinstance(body, bytes):
+        data = body
+    else:
+        data = b"" if body is None else json.dumps(body).encode("utf-8")
     handler = main.ApiRequestHandler.__new__(main.ApiRequestHandler)
     handler.path = "/api/v1/" + path
     handler.command = method
@@ -231,4 +234,69 @@ def test_delete_supplier_bad_unknown_id(data_folder):
     """Slecht: DELETE op supplier 99 verandert niks in het bestand."""
     send_request("DELETE", "suppliers/99")
 
+    assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS
+
+
+def test_get_suppliers_status_200(data_folder):
+    assert send_request("GET", "suppliers") == 200
+
+
+def test_get_supplier_status_200(data_folder):
+    assert send_request("GET", "suppliers/2") == 200
+
+
+def test_get_supplier_bad_unknown_id_status_404(data_folder):
+    assert send_request("GET", "suppliers/99") == 404
+
+
+def test_get_supplier_bad_id_not_a_number_status_422(data_folder):
+    assert send_request("GET", "suppliers/abc") == 422
+
+
+def test_get_supplier_bad_unknown_path_status_404(data_folder):
+    assert send_request("GET", "suppliers/2/abc") == 404
+
+
+def test_put_supplier_bad_unknown_id_status_404(data_folder):
+    status = send_request("PUT", "suppliers/99", {"id": 99, "code": "SUP-0099"})
+
+    assert status == 404
+
+
+def test_put_supplier_bad_id_not_a_number_status_422(data_folder):
+    status = send_request("PUT", "suppliers/abc", {"id": 1, "code": "SUP-0001"})
+
+    assert status == 422
+    assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS
+
+
+def test_delete_supplier_bad_unknown_id_status_404(data_folder):
+    assert send_request("DELETE", "suppliers/99") == 404
+
+
+def test_delete_supplier_bad_id_not_a_number_status_422(data_folder):
+    status = send_request("DELETE", "suppliers/abc")
+
+    assert status == 422
+    assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS
+
+
+def test_post_supplier_bad_json_status_422(data_folder):
+    status = send_request("POST", "suppliers", b"{geen json")
+
+    assert status == 422
+    assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS
+
+
+def test_post_supplier_bad_body_not_an_object_status_422(data_folder):
+    status = send_request("POST", "suppliers", [1, 2, 3])
+
+    assert status == 422
+    assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS
+
+
+def test_put_supplier_bad_json_status_422(data_folder):
+    status = send_request("PUT", "suppliers/2", b"{geen json")
+
+    assert status == 422
     assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS

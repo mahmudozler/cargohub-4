@@ -13,10 +13,10 @@ from providers import auth_provider, data_provider
 from database.database import SessionLocal
 
 # Max grootte van een requestbody
-MAX_BODY_SIZE = 1000
+MAX_BODY_SIZE = 1_000_000
 
 # Rate limiting: max verzoeken per 60 seconden per IPadres. Daarboven > 429.
-RATE_LIMIT_REQUESTS = 5
+RATE_LIMIT_REQUESTS = 100
 RATE_LIMIT_WINDOW_SEC = 60
 _request_times = defaultdict(deque)  # tijdstippen van de laatste verzoeken
 
@@ -536,9 +536,10 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(201)
             self.end_headers()
         elif paths[0] == "suppliers":
-            content_length = int(self.headers["Content-Length"])
-            post_data = self.rfile.read(content_length)
-            new_supplier = json.loads(post_data.decode())
+            new_supplier = self.read_json_body()
+            if new_supplier is None:
+                self.send_error_json(422, "De body moet geldige JSON zijn")
+                return
             suppliers = data_provider.fetch_supplier_pool()
             suppliers.add_supplier(new_supplier)
             suppliers.save()
@@ -693,12 +694,15 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(404)
             self.end_headers()
         elif paths[0] == "suppliers":
-            supplier_id = int(paths[1])
-            content_length = int(self.headers["Content-Length"])
-            post_data = self.rfile.read(content_length)
-            updated_supplier = json.loads(post_data.decode())
             suppliers = data_provider.fetch_supplier_pool()
-            suppliers.update_supplier(supplier_id, updated_supplier)
+            supplier = self.find_record(paths[1], suppliers.get_supplier, "supplier")
+            if supplier is None:
+                return
+            updated_supplier = self.read_json_body()
+            if updated_supplier is None:
+                self.send_error_json(422, "De body moet geldige JSON zijn")
+                return
+            suppliers.update_supplier(supplier["id"], updated_supplier)
             suppliers.save()
             self.send_response(200)
             self.end_headers()
@@ -863,9 +867,11 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(404)
             self.end_headers()
         elif paths[0] == "suppliers":
-            supplier_id = int(paths[1])
             suppliers = data_provider.fetch_supplier_pool()
-            suppliers.remove_supplier(supplier_id)
+            supplier = self.find_record(paths[1], suppliers.get_supplier, "supplier")
+            if supplier is None:
+                return
+            suppliers.remove_supplier(supplier["id"])
             suppliers.save()
             self.send_response(200)
             self.end_headers()
