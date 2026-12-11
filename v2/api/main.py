@@ -739,8 +739,9 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                     content_length = int(self.headers["Content-Length"])
                     post_data = self.rfile.read(content_length)
                     updated_shipment = json.loads(post_data.decode())
-                    data_provider.fetch_shipment_pool().update_shipment(shipment_id, updated_shipment)
-                    data_provider.fetch_shipment_pool().save()
+                    shipments = data_provider.fetch_shipment_pool()
+                    shipments.update_shipment(shipment_id, updated_shipment)
+                    shipments.save()
                     self.send_response(200)
                     self.end_headers()
                 case 3:
