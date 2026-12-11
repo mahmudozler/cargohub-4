@@ -113,7 +113,9 @@ class Shipments(Base):
             if x["id"] == shipment_id:
                 self.data.remove(x)
                 break
-        data_provider.fetch_shipment_item_pool().remove_items_for_shipment(shipment_id)
+        shipment_items = data_provider.fetch_shipment_item_pool()
+        shipment_items.remove_items_for_shipment(shipment_id)
+        shipment_items.save()
 
     def _with_items(self, shipment):
         shipment = dict(shipment)
