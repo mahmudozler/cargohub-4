@@ -81,8 +81,11 @@ class Shipments(Base):
         for item_id, old_amount in current_by_item.items():
             if item_id not in new_by_item:
                 self._apply_ordered_delta(inventory_pool, item_id, -old_amount)
+        inventory_pool.save()
 
-        data_provider.fetch_shipment_item_pool().set_items_for_shipment(shipment_id, items)
+        shipment_items = data_provider.fetch_shipment_item_pool()
+        shipment_items.set_items_for_shipment(shipment_id, items)
+        shipment_items.save()
 
     @staticmethod
     def _apply_ordered_delta(inventory_pool, item_id, delta):
