@@ -61,8 +61,8 @@ class Shipments(Base):
     def update_shipment(self, shipment_id, shipment):
         items = shipment.pop("items", None)
         shipment["updated_at"] = self.get_timestamp()
-        for i in range(len(self.data)):
-            if self.data[i]["id"] == shipment_id:
+        for i, existing in enumerate(self.data):
+            if existing["id"] == shipment_id:
                 self.data[i] = shipment
                 break
         if items is not None:
@@ -102,10 +102,10 @@ class Shipments(Base):
         """In the new schema a shipment references a single order (shipment.order_id).
         We accept a list for backwards compatibility with the v1 endpoint and keep
         the first id, clearing the link when the list is empty."""
-        for i in range(len(self.data)):
-            if self.data[i]["id"] == shipment_id:
-                self.data[i]["order_id"] = order_ids[0] if order_ids else None
-                self.data[i]["updated_at"] = self.get_timestamp()
+        for shipment in self.data:
+            if shipment["id"] == shipment_id:
+                shipment["order_id"] = order_ids[0] if order_ids else None
+                shipment["updated_at"] = self.get_timestamp()
                 break
 
     def remove_shipment(self, shipment_id):
@@ -126,9 +126,9 @@ class Shipments(Base):
         if is_debug:
             self.data = SHIPMENTS
         else:
-            with open(self.data_path, "r") as f:
+            with open(self.data_path, "r", encoding="utf-8") as f:
                 self.data = json.load(f)
 
     def save(self):
-        with open(self.data_path, "w") as f:
+        with open(self.data_path, "w", encoding="utf-8") as f:
             json.dump(self.data, f)
