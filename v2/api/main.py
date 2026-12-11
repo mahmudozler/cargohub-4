@@ -536,9 +536,10 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(201)
             self.end_headers()
         elif paths[0] == "suppliers":
-            content_length = int(self.headers["Content-Length"])
-            post_data = self.rfile.read(content_length)
-            new_supplier = json.loads(post_data.decode())
+            new_supplier = self.read_json_body()
+            if new_supplier is None:
+                self.send_error_json(422, "De body moet geldige JSON zijn")
+                return
             suppliers = data_provider.fetch_supplier_pool()
             suppliers.add_supplier(new_supplier)
             suppliers.save()
@@ -697,9 +698,10 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             supplier = self.find_record(paths[1], suppliers.get_supplier, "supplier")
             if supplier is None:
                 return
-            content_length = int(self.headers["Content-Length"])
-            post_data = self.rfile.read(content_length)
-            updated_supplier = json.loads(post_data.decode())
+            updated_supplier = self.read_json_body()
+            if updated_supplier is None:
+                self.send_error_json(422, "De body moet geldige JSON zijn")
+                return
             suppliers.update_supplier(supplier["id"], updated_supplier)
             suppliers.save()
             self.send_response(200)

@@ -50,7 +50,10 @@ def data_folder(tmp_path, monkeypatch):
 
 def send_request(method, path, body=None):
     """Stuur een request naar de API zonder server en geef de statuscode terug."""
-    data = b"" if body is None else json.dumps(body).encode("utf-8")
+    if isinstance(body, bytes):
+        data = body
+    else:
+        data = b"" if body is None else json.dumps(body).encode("utf-8")
     handler = main.ApiRequestHandler.__new__(main.ApiRequestHandler)
     handler.path = "/api/v1/" + path
     handler.command = method
@@ -273,6 +276,27 @@ def test_delete_supplier_bad_unknown_id_status_404(data_folder):
 
 def test_delete_supplier_bad_id_not_a_number_status_422(data_folder):
     status = send_request("DELETE", "suppliers/abc")
+
+    assert status == 422
+    assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS
+
+
+def test_post_supplier_bad_json_status_422(data_folder):
+    status = send_request("POST", "suppliers", b"{geen json")
+
+    assert status == 422
+    assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS
+
+
+def test_post_supplier_bad_body_not_an_object_status_422(data_folder):
+    status = send_request("POST", "suppliers", [1, 2, 3])
+
+    assert status == 422
+    assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS
+
+
+def test_put_supplier_bad_json_status_422(data_folder):
+    status = send_request("PUT", "suppliers/2", b"{geen json")
 
     assert status == 422
     assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS
