@@ -252,3 +252,27 @@ def test_get_supplier_bad_id_not_a_number_status_422(data_folder):
 
 def test_get_supplier_bad_unknown_path_status_404(data_folder):
     assert send_request("GET", "suppliers/2/abc") == 404
+
+
+def test_put_supplier_bad_unknown_id_status_404(data_folder):
+    status = send_request("PUT", "suppliers/99", {"id": 99, "code": "SUP-0099"})
+
+    assert status == 404
+
+
+def test_put_supplier_bad_id_not_a_number_status_422(data_folder):
+    status = send_request("PUT", "suppliers/abc", {"id": 1, "code": "SUP-0001"})
+
+    assert status == 422
+    assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS
+
+
+def test_delete_supplier_bad_unknown_id_status_404(data_folder):
+    assert send_request("DELETE", "suppliers/99") == 404
+
+
+def test_delete_supplier_bad_id_not_a_number_status_422(data_folder):
+    status = send_request("DELETE", "suppliers/abc")
+
+    assert status == 422
+    assert read_saved_suppliers(data_folder) == TEST_SUPPLIERS
