@@ -71,3 +71,40 @@ def test_set_items_for_shipment_empty_list(shipment_items):
 
     assert shipment_items.get_items_for_shipment(1) == []
     assert len(shipment_items.data) == 1
+
+
+def test_remove_items_for_shipment_good(shipment_items):
+    shipment_items.remove_items_for_shipment(1)
+
+    assert shipment_items.get_items_for_shipment(1) == []
+    assert shipment_items.data == [TEST_SHIPMENT_ITEMS[2]]
+
+
+def test_remove_items_for_shipment_bad_unknown_id(shipment_items):
+    shipment_items.remove_items_for_shipment(99)
+
+    assert shipment_items.data == TEST_SHIPMENT_ITEMS
+
+
+def test_set_items_for_shipment_saved(shipment_items, tmp_path):
+    shipment_items.set_items_for_shipment(2, [{"item_id": 12, "amount": 4}])
+    shipment_items.save()
+
+    reloaded = ShipmentItems(str(tmp_path) + os.sep)
+    items = reloaded.get_items_for_shipment(2)
+    assert [(item["item_id"], item["amount"]) for item in items] == [(12, 4)]
+
+
+def test_remove_items_for_shipment_saved(shipment_items, tmp_path):
+    shipment_items.remove_items_for_shipment(1)
+    shipment_items.save()
+
+    reloaded = ShipmentItems(str(tmp_path) + os.sep)
+    assert reloaded.data == [TEST_SHIPMENT_ITEMS[2]]
+
+
+def test_set_items_for_shipment_bad_not_saved_without_save(shipment_items, tmp_path):
+    shipment_items.set_items_for_shipment(1, [])
+
+    reloaded = ShipmentItems(str(tmp_path) + os.sep)
+    assert reloaded.data == TEST_SHIPMENT_ITEMS
