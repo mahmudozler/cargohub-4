@@ -891,9 +891,11 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.end_headers()
         elif paths[0] == "shipments":
-            shipment_id = int(paths[1])
             shipments = data_provider.fetch_shipment_pool()
-            shipments.remove_shipment(shipment_id)
+            shipment = self.find_record(paths[1], shipments.get_shipment, "shipment")
+            if shipment is None:
+                return
+            shipments.remove_shipment(shipment["id"])
             shipments.save()
             self.send_response(200)
             self.end_headers()
