@@ -655,6 +655,28 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.end_headers()
 
+    def handle_put_shipments(self, paths):
+        """PUT /shipments/id, /shipments/id/orders en /shipments/id/items."""
+        is_sub_path = len(paths) == 3 and paths[2] in ("orders", "items")
+        if len(paths) != 2 and not is_sub_path:
+            self.send_error_json(404, "Dit pad bestaat niet")
+            return
+        shipments = data_provider.fetch_shipment_pool()
+        shipment = self.find_record(paths[1], shipments.get_shipment, "shipment")
+        if shipment is None:
+            return
+        content_length = int(self.headers["Content-Length"])
+        body = json.loads(self.rfile.read(content_length).decode())
+        if len(paths) == 2:
+            shipments.update_shipment(shipment["id"], body)
+        elif paths[2] == "orders":
+            shipments.update_orders_in_shipment(shipment["id"], body)
+        else:
+            shipments.update_items_in_shipment(shipment["id"], body)
+        shipments.save()
+        self.send_response(200)
+        self.end_headers()
+
     def handle_put_version_1(self, paths, user):
         if not auth_provider.has_access(user, paths, "put"):
             self.send_response(403)
@@ -732,45 +754,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(body)
         elif paths[0] == "shipments":
-            parts = len(paths)
-            match parts:
-                case 2:
-                    shipment_id = int(paths[1])
-                    content_length = int(self.headers["Content-Length"])
-                    post_data = self.rfile.read(content_length)
-                    updated_shipment = json.loads(post_data.decode())
-                    shipments = data_provider.fetch_shipment_pool()
-                    shipments.update_shipment(shipment_id, updated_shipment)
-                    shipments.save()
-                    self.send_response(200)
-                    self.end_headers()
-                case 3:
-                    if paths[2] == "orders":
-                        shipment_id = int(paths[1])
-                        content_length = int(self.headers["Content-Length"])
-                        post_data = self.rfile.read(content_length)
-                        updated_orders = json.loads(post_data.decode())
-                        shipments = data_provider.fetch_shipment_pool()
-                        shipments.update_orders_in_shipment(shipment_id, updated_orders)
-                        shipments.save()
-                        self.send_response(200)
-                        self.end_headers()
-                    elif paths[2] == "items":
-                        shipment_id = int(paths[1])
-                        content_length = int(self.headers["Content-Length"])
-                        post_data = self.rfile.read(content_length)
-                        updated_items = json.loads(post_data.decode())
-                        shipments = data_provider.fetch_shipment_pool()
-                        shipments.update_items_in_shipment(shipment_id, updated_items)
-                        shipments.save()
-                        self.send_response(200)
-                        self.end_headers()
-                    else:
-                        self.send_response(404)
-                        self.end_headers()
-                case _:
-                    self.send_response(404)
-                    self.end_headers()
+            self.handle_put_shipments(paths)
         else:
             self.send_response(404)
             self.end_headers()
