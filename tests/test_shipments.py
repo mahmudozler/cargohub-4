@@ -2,6 +2,7 @@ import io
 import json
 import os
 import sys
+from collections import defaultdict, deque
 
 import pytest
 
@@ -61,8 +62,8 @@ def data_folder(tmp_path, monkeypatch):
     (tmp_path / "user.json").write_text(json.dumps(TEST_USERS), encoding="utf-8")
     monkeypatch.setattr(data_provider, "ROOT_PATH", str(tmp_path) + os.sep)
     monkeypatch.setattr(auth_provider, "ROOT_PATH", str(tmp_path) + os.sep)
-    # anders krijgen de tests na een paar verzoeken een 429 van de rate limiter
-    monkeypatch.setattr(main, "RATE_LIMIT_REQUESTS", 1000)
+    # elke test begint met een lege rate limiter, anders krijg je na een paar verzoeken 429
+    monkeypatch.setattr(main, "_request_times", defaultdict(deque))
     return tmp_path
 
 
@@ -304,3 +305,91 @@ def test_put_shipment_items_status_200(data_folder):
 def test_delete_shipment_status_200(data_folder):
     assert send_request("DELETE", "shipments/2") == 200
     assert len(read_saved_shipments(data_folder)) == 2
+
+
+# API statuscodes 404
+
+def test_get_shipment_bad_unknown_id_status_404(data_folder):
+    assert send_request("GET", "shipments/99") == 404
+
+
+def test_put_shipment_bad_unknown_id_status_404(data_folder):
+    status = send_request("PUT", "shipments/99", {"id": 99, "reference": "SHP-000099"})
+
+    assert status == 404
+    assert read_saved_shipments(data_folder) == TEST_SHIPMENTS
+
+
+def test_put_shipment_orders_bad_unknown_id_status_404(data_folder):
+    assert send_request("PUT", "shipments/99/orders", [5]) == 404
+
+
+def test_put_shipment_items_bad_unknown_id_status_404(data_folder):
+    assert send_request("PUT", "shipments/99/items", [{"item_id": 10, "amount": 1}]) == 404
+
+
+def test_put_shipment_bad_unknown_path_status_404(data_folder):
+    assert send_request("PUT", "shipments/2/abc", [5]) == 404
+
+
+def test_delete_shipment_bad_unknown_id_status_404(data_folder):
+    status = send_request("DELETE", "shipments/99")
+
+    assert status == 404
+    assert read_saved_shipments(data_folder) == TEST_SHIPMENTS
+
+
+# API statuscodes 422
+
+def test_get_shipment_bad_id_not_a_number_status_422(data_folder):
+    assert send_request("GET", "shipments/abc") == 422
+
+
+def test_put_shipment_bad_id_not_a_number_status_422(data_folder):
+    status = send_request("PUT", "shipments/abc", {"id": 1, "reference": "SHP-000001"})
+
+    assert status == 422
+    assert read_saved_shipments(data_folder) == TEST_SHIPMENTS
+
+
+def test_put_shipment_orders_bad_id_not_a_number_status_422(data_folder):
+    assert send_request("PUT", "shipments/abc/orders", [5]) == 422
+
+
+def test_delete_shipment_bad_id_not_a_number_status_422(data_folder):
+    status = send_request("DELETE", "shipments/abc")
+
+    assert status == 422
+    assert read_saved_shipments(data_folder) == TEST_SHIPMENTS
+
+
+def test_post_shipment_bad_json_status_422(data_folder):
+    status = send_request("POST", "shipments", b"{geen json")
+
+    assert status == 422
+    assert read_saved_shipments(data_folder) == TEST_SHIPMENTS
+
+
+def test_post_shipment_bad_body_not_an_object_status_422(data_folder):
+    status = send_request("POST", "shipments", [1, 2, 3])
+
+    assert status == 422
+    assert read_saved_shipments(data_folder) == TEST_SHIPMENTS
+
+
+def test_put_shipment_bad_json_status_422(data_folder):
+    status = send_request("PUT", "shipments/2", b"{geen json")
+
+    assert status == 422
+    assert read_saved_shipments(data_folder) == TEST_SHIPMENTS
+
+
+def test_put_shipment_orders_bad_body_not_a_list_status_422(data_folder):
+    status = send_request("PUT", "shipments/1/orders", {"order_id": 5})
+
+    assert status == 422
+    assert read_saved_shipments(data_folder) == TEST_SHIPMENTS
+
+
+def test_put_shipment_items_bad_json_status_422(data_folder):
+    assert send_request("PUT", "shipments/1/items", b"{geen json") == 422
