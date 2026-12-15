@@ -567,9 +567,10 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(json.dumps(created_client).encode("utf-8"))
         elif paths[0] == "shipments":
-            content_length = int(self.headers["Content-Length"])
-            post_data = self.rfile.read(content_length)
-            new_shipment = json.loads(post_data.decode())
+            new_shipment = self.read_json_body()
+            if new_shipment is None:
+                self.send_error_json(422, "De body moet geldige JSON zijn")
+                return
             shipments = data_provider.fetch_shipment_pool()
             shipments.add_shipment(new_shipment)
             shipments.save()
