@@ -56,6 +56,15 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             return None
         return body if isinstance(body, dict) else None
 
+    def read_json_list(self):
+        """Lees een json-lijst uit de body. Geeft None als er geen geldige lijst is."""
+        try:
+            content_length = int(self.headers["Content-Length"])
+            body = json.loads(self.rfile.read(content_length).decode())
+        except (TypeError, ValueError):
+            return None
+        return body if isinstance(body, list) else None
+
     def body_too_large(self):
         """Stuurt 413 als debody groter is dan MAX_BODY_SIZE."""
         length_text = self.headers.get("Content-Length")
@@ -665,8 +674,13 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         shipment = self.find_record(paths[1], shipments.get_shipment, "shipment")
         if shipment is None:
             return
-        content_length = int(self.headers["Content-Length"])
-        body = json.loads(self.rfile.read(content_length).decode())
+        if len(paths) == 2:
+            body = self.read_json_body()
+        else:
+            body = self.read_json_list()
+        if body is None:
+            self.send_error_json(422, "De body moet geldige JSON zijn")
+            return
         if len(paths) == 2:
             shipments.update_shipment(shipment["id"], body)
         elif paths[2] == "orders":
