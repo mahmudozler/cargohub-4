@@ -265,3 +265,42 @@ def test_remove_shipment_bad_unknown_id(shipments):
     shipments.remove_shipment(99)
 
     assert len(shipments.get_shipments()) == 3
+
+
+# API statuscodes 200
+
+def test_get_shipments_status_200(data_folder):
+    assert send_request("GET", "shipments") == 200
+
+
+def test_get_shipment_status_200(data_folder):
+    assert send_request("GET", "shipments/2") == 200
+
+
+def test_post_shipment_status_201(data_folder):
+    status = send_request("POST", "shipments", {"id": 4, "reference": "SHP-000004", "order_id": 3})
+
+    assert status == 201
+    assert len(read_saved_shipments(data_folder)) == 4
+
+
+def test_put_shipment_status_200(data_folder):
+    status = send_request(
+        "PUT", "shipments/2", {"id": 2, "reference": "SHP-000002", "shipment_status": "Delivered"}
+    )
+
+    assert status == 200
+    assert read_saved_shipments(data_folder)[1]["shipment_status"] == "Delivered"
+
+
+def test_put_shipment_orders_status_200(data_folder):
+    assert send_request("PUT", "shipments/3/orders", [5]) == 200
+
+
+def test_put_shipment_items_status_200(data_folder):
+    assert send_request("PUT", "shipments/3/items", [{"item_id": 10, "amount": 1}]) == 200
+
+
+def test_delete_shipment_status_200(data_folder):
+    assert send_request("DELETE", "shipments/2") == 200
+    assert len(read_saved_shipments(data_folder)) == 2
