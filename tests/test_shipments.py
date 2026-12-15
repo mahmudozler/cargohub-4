@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import sys
@@ -7,8 +8,9 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "v2", "api"))
 
 # data_provider eerst importeren, anders krijg je een circular import (zoals in main.py)
-from providers import data_provider  # pylint: disable=wrong-import-position
+from providers import auth_provider, data_provider  # pylint: disable=wrong-import-position
 from models.shipments import Shipments  # pylint: disable=wrong-import-position
+import main  # pylint: disable=wrong-import-position
 
 # Kleine, vaste testdata: 3 shipments en hun items.
 TEST_SHIPMENTS = [
@@ -23,6 +25,18 @@ TEST_SHIPMENT_ITEMS = [
     {"id": 3, "shipment_id": 2, "item_id": 10, "amount": 7},
 ]
 
+# Een test-gebruiker die alles mag met shipments.
+TEST_API_KEY = "test-key"
+TEST_USERS = [
+    {
+        "api_key_hash": auth_provider.hash_key(TEST_API_KEY),
+        "app": "test",
+        "endpoint_access": {
+            "shipments": {"get": True, "post": True, "put": True, "delete": True},
+        },
+    }
+]
+
 
 @pytest.fixture
 def shipments(tmp_path, monkeypatch):
@@ -34,6 +48,47 @@ def shipments(tmp_path, monkeypatch):
     # de items van een shipment komen via data_provider, die moet ook de tijdelijke map gebruiken
     monkeypatch.setattr(data_provider, "ROOT_PATH", str(tmp_path) + os.sep)
     return Shipments(str(tmp_path) + os.sep)
+
+
+@pytest.fixture
+def data_folder(tmp_path, monkeypatch):
+    """Zet de testdata en de test-gebruiker in een tijdelijke map voor de API."""
+    (tmp_path / "shipment.json").write_text(json.dumps(TEST_SHIPMENTS), encoding="utf-8")
+    (tmp_path / "shipment_item.json").write_text(
+        json.dumps(TEST_SHIPMENT_ITEMS), encoding="utf-8"
+    )
+    (tmp_path / "inventory.json").write_text("[]", encoding="utf-8")
+    (tmp_path / "user.json").write_text(json.dumps(TEST_USERS), encoding="utf-8")
+    monkeypatch.setattr(data_provider, "ROOT_PATH", str(tmp_path) + os.sep)
+    monkeypatch.setattr(auth_provider, "ROOT_PATH", str(tmp_path) + os.sep)
+    # anders krijgen de tests na een paar verzoeken een 429 van de rate limiter
+    monkeypatch.setattr(main, "RATE_LIMIT_REQUESTS", 1000)
+    return tmp_path
+
+
+def send_request(method, path, body=None):
+    """Stuur een request naar de API zonder server en geef de statuscode terug."""
+    if isinstance(body, bytes):
+        data = body
+    else:
+        data = b"" if body is None else json.dumps(body).encode("utf-8")
+    handler = main.ApiRequestHandler.__new__(main.ApiRequestHandler)
+    handler.path = "/api/v1/" + path
+    handler.command = method
+    handler.request_version = "HTTP/1.1"
+    handler.requestline = method + " " + handler.path
+    handler.client_address = ("test", 0)
+    handler.headers = {"API_KEY": TEST_API_KEY, "Content-Length": str(len(data))}
+    handler.rfile = io.BytesIO(data)
+    handler.wfile = io.BytesIO()
+    getattr(handler, "do_" + method)()
+    first_line = handler.wfile.getvalue().split(b"\r\n")[0]
+    return int(first_line.split()[1])
+
+
+def read_saved_shipments(data_folder):
+    """Lees de shipments die echt in het bestand zijn opgeslagen."""
+    return json.loads((data_folder / "shipment.json").read_text(encoding="utf-8"))
 
 
 # get_shipments
