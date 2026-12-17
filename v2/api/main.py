@@ -56,6 +56,15 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             return None
         return body if isinstance(body, dict) else None
 
+    def read_json_list(self):
+        """Lees een json-lijst uit de body. Geeft None als er geen geldige lijst is."""
+        try:
+            content_length = int(self.headers["Content-Length"])
+            body = json.loads(self.rfile.read(content_length).decode())
+        except (TypeError, ValueError):
+            return None
+        return body if isinstance(body, list) else None
+
     def body_too_large(self):
         """Stuurt 413 als debody groter is dan MAX_BODY_SIZE."""
         length_text = self.headers.get("Content-Length")
@@ -558,11 +567,13 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(json.dumps(created_client).encode("utf-8"))
         elif paths[0] == "shipments":
-            content_length = int(self.headers["Content-Length"])
-            post_data = self.rfile.read(content_length)
-            new_shipment = json.loads(post_data.decode())
-            data_provider.fetch_shipment_pool().add_shipment(new_shipment)
-            data_provider.fetch_shipment_pool().save()
+            new_shipment = self.read_json_body()
+            if new_shipment is None:
+                self.send_error_json(422, "De body moet geldige JSON zijn")
+                return
+            shipments = data_provider.fetch_shipment_pool()
+            shipments.add_shipment(new_shipment)
+            shipments.save()
             self.send_response(201)
             self.end_headers()
         else:
@@ -654,6 +665,33 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.end_headers()
 
+    def handle_put_shipments(self, paths):
+        """PUT /shipments/id, /shipments/id/orders en /shipments/id/items."""
+        is_sub_path = len(paths) == 3 and paths[2] in ("orders", "items")
+        if len(paths) != 2 and not is_sub_path:
+            self.send_error_json(404, "Dit pad bestaat niet")
+            return
+        shipments = data_provider.fetch_shipment_pool()
+        shipment = self.find_record(paths[1], shipments.get_shipment, "shipment")
+        if shipment is None:
+            return
+        if len(paths) == 2:
+            body = self.read_json_body()
+        else:
+            body = self.read_json_list()
+        if body is None:
+            self.send_error_json(422, "De body moet geldige JSON zijn")
+            return
+        if len(paths) == 2:
+            shipments.update_shipment(shipment["id"], body)
+        elif paths[2] == "orders":
+            shipments.update_orders_in_shipment(shipment["id"], body)
+        else:
+            shipments.update_items_in_shipment(shipment["id"], body)
+        shipments.save()
+        self.send_response(200)
+        self.end_headers()
+
     def handle_put_version_1(self, paths, user):
         if not auth_provider.has_access(user, paths, "put"):
             self.send_response(403)
@@ -731,42 +769,7 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(body)
         elif paths[0] == "shipments":
-            parts = len(paths)
-            match parts:
-                case 2:
-                    shipment_id = int(paths[1])
-                    content_length = int(self.headers["Content-Length"])
-                    post_data = self.rfile.read(content_length)
-                    updated_shipment = json.loads(post_data.decode())
-                    data_provider.fetch_shipment_pool().update_shipment(shipment_id, updated_shipment)
-                    data_provider.fetch_shipment_pool().save()
-                    self.send_response(200)
-                    self.end_headers()
-                case 3:
-                    if paths[2] == "orders":
-                        shipment_id = int(paths[1])
-                        content_length = int(self.headers["Content-Length"])
-                        post_data = self.rfile.read(content_length)
-                        updated_orders = json.loads(post_data.decode())
-                        data_provider.fetch_shipment_pool().update_orders_in_shipment(shipment_id, updated_orders)
-                        data_provider.fetch_shipment_pool().save()
-                        self.send_response(200)
-                        self.end_headers()
-                    elif paths[2] == "items":
-                        shipment_id = int(paths[1])
-                        content_length = int(self.headers["Content-Length"])
-                        post_data = self.rfile.read(content_length)
-                        updated_items = json.loads(post_data.decode())
-                        data_provider.fetch_shipment_pool().update_items_in_shipment(shipment_id, updated_items)
-                        data_provider.fetch_shipment_pool().save()
-                        self.send_response(200)
-                        self.end_headers()
-                    else:
-                        self.send_response(404)
-                        self.end_headers()
-                case _:
-                    self.send_response(404)
-                    self.end_headers()
+            self.handle_put_shipments(paths)
         else:
             self.send_response(404)
             self.end_headers()
@@ -887,9 +890,12 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.end_headers()
         elif paths[0] == "shipments":
-            shipment_id = int(paths[1])
-            data_provider.fetch_shipment_pool().remove_shipment(shipment_id)
-            data_provider.fetch_shipment_pool().save()
+            shipments = data_provider.fetch_shipment_pool()
+            shipment = self.find_record(paths[1], shipments.get_shipment, "shipment")
+            if shipment is None:
+                return
+            shipments.remove_shipment(shipment["id"])
+            shipments.save()
             self.send_response(200)
             self.end_headers()
         else:
