@@ -3,6 +3,7 @@ import json
 from models.base import Base
 
 ITEM_LINES = []
+REQUIRED_FIELDS = ["id", "name", "description"]
 
 class ItemLines(Base):
     def __init__(self, root_path, is_debug=False):
@@ -19,6 +20,10 @@ class ItemLines(Base):
             if item_line["id"] == item_line_id:
                 return item_line
         return None
+
+    def get_missing_fields(self, item_line):
+        """Geef de verplichte velden die ontbreken in item_line."""
+        return [field for field in REQUIRED_FIELDS if field not in item_line]
 
     def add_item_line(self, item_line):
         item_line["created_at"] = self.get_timestamp()
