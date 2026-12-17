@@ -1,0 +1,29 @@
+
+@startuml
+left to right direction
+
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 50
+skinparam ranksep 50
+
+actor "Receiving Station" as Receiving
+
+rectangle "Cargohub" {
+
+    usecase "Receive goods" as UC1
+    usecase "Register received items" as UC2
+    usecase "Update inventory" as UC3
+
+    UC1 -[hidden]down- UC2
+    UC2 -[hidden]down- UC3
+
+    UC1 ..> UC2 : <<include>>
+    UC2 ..> UC3 : <<include>>
+}
+
+Receiving -right- UC1
+Receiving -right- UC2
+Receiving -right- UC3
+
+@enduml

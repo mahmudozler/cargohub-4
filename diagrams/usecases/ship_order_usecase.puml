@@ -1,0 +1,28 @@
+
+@startuml
+left to right direction
+
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 60
+skinparam ranksep 80
+
+actor "Receiving Station" as Receiving
+actor "Order Picker" as Picker
+actor "Shipping Station" as Shipping
+
+rectangle "Caroghub" {
+
+    usecase "Register order" as UC1
+    usecase "Pick order" as UC2
+    usecase "Ship order" as UC3
+
+    UC1 ..> UC2
+    UC2 ..> UC3
+}
+
+Receiving -- UC1
+Picker -- UC2
+Shipping -- UC3
+
+@enduml

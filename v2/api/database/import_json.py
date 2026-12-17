@@ -8,7 +8,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from v2.api.database.database import engine
 from models import (
     Base,
     Client,
@@ -29,14 +28,10 @@ from models import (
     User,
     Warehouse,
 )
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-# moet iets hiermee doen als deze nog een keer wordt gebruikt, want nu wordt de database connectie niet gesloten
-
-# DATABASE_URL = "postgresql+psycopg://admin:admin@localhost:5433/cargohub"
-# engine = create_engine(DATABASE_URL)
-
+from database import engine
 
 TABLES = (
     Warehouse,
@@ -84,26 +79,35 @@ def rows_for_model(data_dir: Path, filename: str, model: type[Any]) -> list[Any]
     return result
 
 
-def import_json_data(data_dir: Path, replace: bool = False) -> bool:
+def is_populated(session: Session) -> bool:
+    """Check if any of the target tables contain data."""
+
+    for model in TABLES:
+        result = session.execute(
+            select(model).limit(1)
+        ).first()
+
+        if result is not None:
+            print(
+                f"Database is not empty: "
+                f"{model.__tablename__} already contains data."
+            )
+            return True
+    
+    print("Database is empty. Import can proceed.")
+    return False
+
+def import_json_data(data_dir: Path) -> bool:
     """Import every v1 JSON file only when all target tables are empty."""
     Base.metadata.create_all(engine)
 
     with Session(engine) as session:
-        populated_tables = [
-            model.__tablename__
-            for model in TABLES
-            if session.execute(select(model).limit(1)).first() is not None
-        ]
-        if populated_tables:
-            print(
-                "JSON import skipped; these tables already contain data: "
-                + ", ".join(populated_tables)
-            )
+
+        # Check whether the database is empty before importing.
+        if is_populated(session):
+            print("JSON import skipped. Database already contains data.")
             return False
 
-        if replace:
-            for model in reversed(TABLES):
-                session.execute(delete(model))
 
         files_and_models = (
             ("warehouse.json", Warehouse),
@@ -151,15 +155,16 @@ def main() -> None:
         type=Path,
         default=Path(__file__).resolve().parents[1] / "v1" / "data",
     )
-    parser.add_argument(
-        "--replace",
-        action="store_true",
-        help="Retained for compatibility; populated tables are never deleted.",
-    )
+
     args = parser.parse_args()
-    imported = import_json_data(args.data_dir, replace=args.replace)
-    if imported:
-        print("JSON import completed.")
+
+    try:
+        imported = import_json_data(args.data_dir)
+
+        if imported:
+            print("JSON import completed.")
+    finally:
+        engine.dispose()
 
 
 if __name__ == "__main__":
