@@ -32,9 +32,9 @@ class ItemLines(Base):
 
     def update_item_line(self, item_line_id, item_line):
         item_line["updated_at"] = self.get_timestamp()
-        for i in range(len(self.data)):
-            if self.data[i]["id"] == item_line_id:
-                self.data[i] = item_line
+        for index, existing in enumerate(self.data):
+            if existing["id"] == item_line_id:
+                self.data[index] = item_line
                 break
 
     def remove_item_line(self, item_line_id):
@@ -52,3 +52,4 @@ class ItemLines(Base):
     def save(self):
         with open(self.data_path, "w", encoding="utf-8") as f:
             json.dump(self.data, f)
+            
