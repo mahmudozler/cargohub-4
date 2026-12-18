@@ -52,4 +52,3 @@ class ItemLines(Base):
     def save(self):
         with open(self.data_path, "w", encoding="utf-8") as f:
             json.dump(self.data, f)
-    
