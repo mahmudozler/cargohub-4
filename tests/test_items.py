@@ -8,7 +8,7 @@ from sqlalchemy.orm import sessionmaker
 # Zodat "from models.items import Items" werkt, net als in v2/api/main.py.
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "v2", "api"))
 
-from database.models import Base, Item
+from database.models import Base, Item # pylint: disable=wrong-import-position,wrong-import-order
 from models.items import Items
 
 # Kleine, vaste testdata: 3 items.
