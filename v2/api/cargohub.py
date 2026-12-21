@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from processors import notification_processor
-from routers import items
+from routers import items, item_types, item_lines
 
 # Max grootte van een requestbody in bytes. Daarboven > 413.
 MAX_BODY_SIZE = 1_000_000
@@ -29,6 +29,8 @@ app = FastAPI(title="CargoHub API", version="2.0", lifespan=lifespan)
 
 # Elke resource is een router.
 app.include_router(items.router, prefix="/api/v2")
+app.include_router(item_types.router, prefix="/api/v2")
+app.include_router(item_lines.router, prefix="/api/v2")
 
 
 # Middleware: gebeurt bij elk verzoek, voor de route
