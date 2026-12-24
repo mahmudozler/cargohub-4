@@ -18,6 +18,7 @@ from models.suppliers import Suppliers
 from models.transfer_items import TransferItems
 from models.transfers import Transfers
 from models.warehouses import Warehouses
+from database.database import SessionLocal
 
 DEBUG = False
 
@@ -40,10 +41,10 @@ def fetch_transfer_item_pool():
     return TransferItems(ROOT_PATH, DEBUG)
 
 def fetch_item_pool():
-    return Items(ROOT_PATH, DEBUG)
+    return Items(SessionLocal())
 
 def fetch_item_line_pool():
-    return ItemLines(ROOT_PATH, DEBUG)
+    return ItemLines(SessionLocal())
 
 def fetch_item_group_pool():
     return ItemGroups(ROOT_PATH, DEBUG)
