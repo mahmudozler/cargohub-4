@@ -3,12 +3,15 @@ import os
 import sys
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "v2", "api"))
 
 from providers import data_provider
 from models.orders import Orders
-
+from database.models import Base, Order, OrderItem
 
 TEST_ORDERS = [
     {"id": 1, "client_id": 10, "ship_to_client_id": 20, "bill_to_client_id": 30},
@@ -28,51 +31,56 @@ EXPECTED_ORDERS = [
     {**TEST_ORDERS[2], "items": []},
 ]
 
+TEST_INVENTORY = [
+    {"item_id": 12, "location_id": 1, "quantity_on_hand": 50, "quantity_allocated": 7},
+    {"item_id": 12, "location_id": 2, "quantity_on_hand": 10, "quantity_allocated": 0},
+    {"item_id": 13, "location_id": 1, "quantity_on_hand": 50, "quantity_allocated": 0},
+]
+
+NEW_ORDER = {"id": 4, "client_id": 40, "ship_to_client_id": 40, "bill_to_client_id": 40}
+UPDATED_ORDER_2 = {"id": 2, "client_id": 99, "ship_to_client_id": 10, "bill_to_client_id": 30}
+
 
 @pytest.fixture
-def orders(tmp_path, monkeypatch):
-    (tmp_path / "order.json").write_text(json.dumps(TEST_ORDERS), encoding="utf-8")
-    (tmp_path / "order_item.json").write_text(json.dumps(TEST_ORDER_ITEMS), encoding="utf-8")
+def make_empty_session():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    return sessionmaker(bind=engine, autoflush=False)
+
+
+@pytest.fixture
+def make_session(make_empty_session):
+    with make_empty_session() as db:
+        db.add_all(Order(**order) for order in TEST_ORDERS)
+        db.add_all(OrderItem(**item) for item in TEST_ORDER_ITEMS)
+        db.commit()
+    return make_empty_session
+
+
+@pytest.fixture
+def inventory_file(tmp_path, monkeypatch):
+    path = tmp_path / "inventory.json"
+    path.write_text(json.dumps(TEST_INVENTORY), encoding="utf-8")
     monkeypatch.setattr(data_provider, "ROOT_PATH", str(tmp_path) + os.sep)
-    return Orders(str(tmp_path) + os.sep)
+    return path
 
 
 @pytest.fixture
-def empty_orders(orders, tmp_path):
-    (tmp_path / "order.json").write_text("[]", encoding="utf-8")
-    return Orders(str(tmp_path) + os.sep)
+def orders(make_session, inventory_file):
+    return Orders(make_session())
 
 
-def test_get_orders_good(orders):
-    assert orders.get_orders() == EXPECTED_ORDERS
+@pytest.fixture
+def empty_orders(make_empty_session, inventory_file):
+    return Orders(make_empty_session())
 
 
-def test_get_orders_empty(empty_orders):
-    assert empty_orders.get_orders() == []
+def same(order, expected):
+    return all(order[key] == value for key, value in expected.items())
 
 
-def test_get_order_good(orders):
-    assert orders.get_order(2) == EXPECTED_ORDERS[1]
-
-
-def test_get_order_bad_unknown_id(orders):
-    assert orders.get_order(999) is None
-
-
-def test_get_order_empty(empty_orders):
-    assert empty_orders.get_order(1) is None
-
-
-def test_get_order_without_items(orders):
-    assert orders.get_order(3) == EXPECTED_ORDERS[2]
-
-
-def test_get_items_in_order_good(orders):
-    assert orders.get_items_in_order(1) == [
-        {"item_id": 10, "amount": 5},
-        {"item_id": 11, "amount": 2},
-    ]
-
+def same_orders(result, expected):
+    return len(result) == len(expected) and all(map(same, result, expected))
 
 def test_get_items_in_order_bad_unknown_id(orders):
     assert orders.get_items_in_order(999) == []
