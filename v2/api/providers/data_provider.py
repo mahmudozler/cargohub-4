@@ -7,6 +7,7 @@ from models.item_groups import ItemGroups
 from models.item_lines import ItemLines
 from models.item_types import ItemTypes
 from models.items import Items
+from database.database import SessionLocal
 from models.locations import Locations
 from models.order_items import OrderItems
 from models.orders import Orders
@@ -40,7 +41,7 @@ def fetch_transfer_item_pool():
     return TransferItems(ROOT_PATH, DEBUG)
 
 def fetch_item_pool():
-    return Items(ROOT_PATH, DEBUG)
+    return Items(SessionLocal())
 
 def fetch_item_line_pool():
     return ItemLines(ROOT_PATH, DEBUG)
