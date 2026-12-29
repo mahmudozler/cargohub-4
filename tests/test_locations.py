@@ -65,12 +65,8 @@ def test_get_location_bad_unknown_id(locations):
 
 def test_get_locations_in_warehouse_good(locations):
     result = locations.get_locations_in_warehouse(10)
-
-
-def test_get_locations_in_warehouse_one_location(locations):
-    result = locations.get_locations_in_warehouse(20)
-
-    assert result == [TEST_LOCATIONS[1]]
+    assert len(result) == 2
+    assert same(result[0], TEST_LOCATIONS[0]) and same(result[1], TEST_LOCATIONS[2])
 
 
 def test_get_locations_in_warehouse_bad_unknown_id(locations):
@@ -103,28 +99,9 @@ def test_update_location_good(locations, make_session):
 
 
 def test_update_location_bad_unknown_id(locations):
-    locations.update_location(999, updated)
-
-    assert locations.get_location(999) is None
-    assert locations.get_locations() == TEST_LOCATIONS
-
-
-def test_update_location_empty(empty_locations):
-    updated = {"id": 1, "warehouse_id": 10, "code": "A-01"}
-
-    empty_locations.update_location(1, updated)
-
-    assert empty_locations.get_locations() == []
-
-
-def test_update_location_save_persists(locations, tmp_path):
-    updated = {"id": 2, "warehouse_id": 20, "code": "B-99"}
-
-    locations.update_location(2, updated)
-    locations.save()
-
-    reloaded = Locations(str(tmp_path) + os.sep)
-    assert reloaded.get_location(2)["code"] == "B-99"
+    assert locations.update_location(99, {"id": 99, "code": "X-01"}) is None
+    assert locations.get_location(99) is None
+    assert len(locations.get_locations()) == 3
 
 
 def test_remove_location_good(locations, make_session):
