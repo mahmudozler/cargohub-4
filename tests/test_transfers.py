@@ -3,17 +3,20 @@ import os
 import sys
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "v2", "api"))
 
 from providers import data_provider
 from models.transfers import Transfers
-
+from database.models import Base, Transfer, TransferItem
 
 TEST_TRANSFERS = [
-    {"id": 1, "reference": "TR00001", "transfer_from": 10, "transfer_to": 20, "transfer_status": "Scheduled"},
-    {"id": 2, "reference": "TR00002", "transfer_from": 20, "transfer_to": 10, "transfer_status": "Processed"},
-    {"id": 3, "reference": "TR00003", "transfer_from": 30, "transfer_to": 10, "transfer_status": "Scheduled"},
+    {"id": 1, "reference": "TR00001", "from_location_id": 100, "to_location_id": 200, "transfer_status": "Scheduled"},
+    {"id": 2, "reference": "TR00002", "from_location_id": 200, "to_location_id": 100, "transfer_status": "Processed"},
+    {"id": 3, "reference": "TR00003", "from_location_id": 300, "to_location_id": 100, "transfer_status": "Scheduled"},
 ]
 
 TEST_TRANSFER_ITEMS = [
@@ -28,13 +31,14 @@ EXPECTED_TRANSFERS = [
     {**TEST_TRANSFERS[2], "items": []},
 ]
 
+TEST_INVENTORY = [
+    {"item_id": 10, "location_id": 100, "quantity_on_hand": 50},
+    {"item_id": 10, "location_id": 200, "quantity_on_hand": 1},
+    {"item_id": 11, "location_id": 100, "quantity_on_hand": 20},
+]
 
-@pytest.fixture
-def transfers(tmp_path, monkeypatch):
-    (tmp_path / "transfer.json").write_text(json.dumps(TEST_TRANSFERS), encoding="utf-8")
-    (tmp_path / "transfer_item.json").write_text(json.dumps(TEST_TRANSFER_ITEMS), encoding="utf-8")
-    monkeypatch.setattr(data_provider, "ROOT_PATH", str(tmp_path) + os.sep)
-    return Transfers(str(tmp_path) + os.sep)
+NEW_TRANSFER = {"id": 4, "reference": "TR00004", "from_location_id": 100, "to_location_id": 200}
+UPDATED_TRANSFER_2 = {"id": 2, "reference": "CHANGED", "transfer_status": "Scheduled"}
 
 
 @pytest.fixture
