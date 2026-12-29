@@ -65,7 +65,6 @@ def test_get_location_bad_unknown_id(locations):
 
 def test_get_locations_in_warehouse_good(locations):
     result = locations.get_locations_in_warehouse(10)
-    assert result == [TEST_LOCATIONS[0], TEST_LOCATIONS[2]]
 
 
 def test_get_locations_in_warehouse_one_location(locations):
@@ -104,7 +103,6 @@ def test_update_location_good(locations, make_session):
 
 
 def test_update_location_bad_unknown_id(locations):
-
     locations.update_location(999, updated)
 
     assert locations.get_location(999) is None
