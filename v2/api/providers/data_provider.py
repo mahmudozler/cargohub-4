@@ -60,7 +60,7 @@ def fetch_supplier_pool():
     return Suppliers(ROOT_PATH, DEBUG)
 
 def fetch_order_pool():
-    return Orders(ROOT_PATH, DEBUG)
+    return Orders(SessionLocal())
 
 def fetch_order_item_pool():
     return OrderItems(ROOT_PATH, DEBUG)

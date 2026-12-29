@@ -47,14 +47,14 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(json.dumps(data).encode("utf-8"))
 
-    def read_json_body(self):
+    def read_json_body(self, expected_type=dict):
         """Lees de json uit de body. Geeft None als er geen geldige jsonbody is."""
         try:
             content_length = int(self.headers["Content-Length"])
             body = json.loads(self.rfile.read(content_length).decode())
         except (TypeError, ValueError):
             return None
-        return body if isinstance(body, dict) else None
+        return body if isinstance(body, expected_type) else None
 
     def body_too_large(self):
         """Stuurt 413 als debody groter is dan MAX_BODY_SIZE."""
@@ -170,7 +170,11 @@ class ApiRequestHandler(http.server.BaseHTTPRequestHandler):
         if parts == 2:
             orders.update_order(int(paths[1]), self.read_json_body())
         elif parts == 3 and paths[2] == "items":
-            orders.update_items_in_order(int(paths[1]), self.read_json_body())
+            items = self.read_json_body(list)
+            if items is None:
+                self.send_error_json(422, "De body moet een JSON lijst met items zijn")
+                return
+            orders.update_items_in_order(int(paths[1]), items)
         else:
             self.send_response(404)
             self.end_headers()
