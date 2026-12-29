@@ -7,7 +7,6 @@ from models.item_groups import ItemGroups
 from models.item_lines import ItemLines
 from models.item_types import ItemTypes
 from models.items import Items
-from database.database import SessionLocal
 from models.locations import Locations
 from models.order_items import OrderItems
 from models.orders import Orders
@@ -33,7 +32,7 @@ def fetch_warehouse_pool():
     return Warehouses(ROOT_PATH, DEBUG)
 
 def fetch_location_pool():
-    return Locations(ROOT_PATH, DEBUG)
+    return Locations(SessionLocal())
 
 def fetch_transfer_pool():
     return Transfers(ROOT_PATH, DEBUG)
