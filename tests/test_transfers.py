@@ -192,3 +192,4 @@ def test_remove_transfer_good(transfers, make_session):
 
 def test_remove_transfer_bad_unknown_id(transfers):
     transfers.remove_transfer(99)
+    assert same_transfers(transfers.get_transfers(), EXPECTED_TRANSFERS)
