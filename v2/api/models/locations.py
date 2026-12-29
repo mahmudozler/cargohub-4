@@ -69,26 +69,34 @@ class Locations:
             self.db.close()
 
     def update_location(self, location_id, location):
-        location["updated_at"] = self.get_timestamp()
-        for i in range(len(self.data)):
-            if self.data[i]["id"] == location_id:
-                self.data[i] = location
-                break
+        try:
+            row = self.db.get(Location, location_id)
+            if row is None:
+                return None
+            for column in Location.__table__.columns:
+                if column.name in location and column.name not in SERVER_FIELDS:
+                    setattr(row, column.name, location[column.name])
+            row.updated_at = self.now()
+            self.db.commit()
+            self.db.refresh(row)
+            return self.to_dict(row)
+        except Exception:
+            self.db.rollback()
+            raise
+        finally:
+            self.db.close()
 
     def remove_location(self, location_id):
-        for x in self.data:
-            if x["id"] == location_id:
-                self.data.remove(x)
-
-    def load(self, is_debug):
-        if is_debug:
-            self.data = LOCATIONS
-        else:
-            f = open(self.data_path, "r")
-            self.data = json.load(f)
-            f.close()
+        try:
+            row = self.db.get(Location, location_id)
+            if row is not None:
+                self.db.delete(row)
+                self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+        finally:
+            self.db.close()
 
     def save(self):
-        f = open(self.data_path, "w")
-        json.dump(self.data, f)
-        f.close()
+        pass
