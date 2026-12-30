@@ -31,10 +31,7 @@ class Locations(DbBase):
             }
             now = self.now()
             row = Location(**values, created_at=now, updated_at=now)
-            self.db.add(row)
-            self.db.commit()
-            self.db.refresh(row)
-            return self.to_dict(row)
+            return self.save_row(row)
 
     def update_location(self, location_id, location):
         with self.open_session():
@@ -45,9 +42,7 @@ class Locations(DbBase):
                 if column.name in location and column.name not in SERVER_FIELDS:
                     setattr(row, column.name, location[column.name])
             row.updated_at = self.now()
-            self.db.commit()
-            self.db.refresh(row)
-            return self.to_dict(row)
+            return self.save_row(row)
 
     def remove_location(self, location_id):
         with self.open_session():
