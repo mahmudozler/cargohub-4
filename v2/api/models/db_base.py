@@ -18,6 +18,12 @@ class DbBase:
         finally:
             self.db.close()
 
+    def save_row(self, row):
+        self.db.add(row)
+        self.db.commit()
+        self.db.refresh(row)
+        return self.to_dict(row)
+
     @staticmethod
     def to_dict(row):
         result = {}
