@@ -35,7 +35,7 @@ def fetch_location_pool():
     return Locations(SessionLocal())
 
 def fetch_transfer_pool():
-    return Transfers(ROOT_PATH, DEBUG)
+    return Transfers(SessionLocal())
 
 def fetch_transfer_item_pool():
     return TransferItems(ROOT_PATH, DEBUG)
