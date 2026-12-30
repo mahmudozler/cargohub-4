@@ -1,55 +1,57 @@
-import json
+from sqlalchemy import select
 
-from models.base import Base
+from models.db_base import DbBase
+from database.models import Location
 
-LOCATIONS = []
+SERVER_FIELDS = {"id", "created_at", "updated_at"}
 
-class Locations(Base):
-    def __init__(self, root_path, is_debug=False):
-        self.data_path = root_path + "location.json"
-        self.load(is_debug)
 
+class Locations(DbBase):
     def get_locations(self):
-        return self.data
+        with self.open_session():
+            rows = self.db.scalars(select(Location).order_by(Location.id)).all()
+            return [self.to_dict(row) for row in rows]
 
     def get_location(self, location_id):
-        for location in self.data:
-            if location["id"] == location_id:
-                return location
-        return None
+        with self.open_session():
+            row = self.db.get(Location, location_id)
+            return self.to_dict(row) if row is not None else None
 
     def get_locations_in_warehouse(self, warehouse_id):
-        return [
-            location for location in self.data
-            if location["warehouse_id"] == warehouse_id
-        ]
+        with self.open_session():
+            query = select(Location).where(Location.warehouse_id == warehouse_id).order_by(Location.id)
+            return [self.to_dict(row) for row in self.db.scalars(query).all()]
 
     def add_location(self, location):
-        location["created_at"] = self.get_timestamp()
-        location["updated_at"] = self.get_timestamp()
-        self.data.append(location)
+        with self.open_session():
+            values = {
+                column.name: location[column.name]
+                for column in Location.__table__.columns
+                if column.name in location and column.name not in {"created_at", "updated_at"}
+            }
+            now = self.now()
+            row = Location(**values, created_at=now, updated_at=now)
+            self.db.add(row)
+            self.db.commit()
+            self.db.refresh(row)
+            return self.to_dict(row)
 
     def update_location(self, location_id, location):
-        location["updated_at"] = self.get_timestamp()
-        for i in range(len(self.data)):
-            if self.data[i]["id"] == location_id:
-                self.data[i] = location
-                break
+        with self.open_session():
+            row = self.db.get(Location, location_id)
+            if row is None:
+                return None
+            for column in Location.__table__.columns:
+                if column.name in location and column.name not in SERVER_FIELDS:
+                    setattr(row, column.name, location[column.name])
+            row.updated_at = self.now()
+            self.db.commit()
+            self.db.refresh(row)
+            return self.to_dict(row)
 
     def remove_location(self, location_id):
-        for x in self.data:
-            if x["id"] == location_id:
-                self.data.remove(x)
-
-    def load(self, is_debug):
-        if is_debug:
-            self.data = LOCATIONS
-        else:
-            f = open(self.data_path, "r")
-            self.data = json.load(f)
-            f.close()
-
-    def save(self):
-        f = open(self.data_path, "w")
-        json.dump(self.data, f)
-        f.close()
+        with self.open_session():
+            row = self.db.get(Location, location_id)
+            if row is not None:
+                self.db.delete(row)
+                self.db.commit()
