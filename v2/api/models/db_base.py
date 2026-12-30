@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
+
 class DbBase:
     def __init__(self, db: Session):
         self.db = db
