@@ -51,62 +51,59 @@ def test_get_warehouses_good(warehouses):
     assert all(same(warehouse, expected) for warehouse, expected in zip(result, TEST_WAREHOUSES))
 
 
-
-def reload_warehouses(tmp_path):
-    return Warehouses(str(tmp_path) + os.sep)
-
-
-def test_add_warehouse_good(warehouses, tmp_path):
-    warehouses.add_warehouse(dict(NEW_WAREHOUSE))
-    warehouses.save()
-
-    new_warehouse = reload_warehouses(tmp_path).get_warehouse(4)
-    assert new_warehouse["name"] == "Breda"
-    assert "created_at" in new_warehouse and "updated_at" in new_warehouse
+def test_get_warehouses_bad_empty_table(make_empty_session):
+    assert Warehouses(make_empty_session()).get_warehouses() == []
 
 
-def test_add_warehouse_bad_not_saved_without_save(warehouses, tmp_path):
+def test_get_warehouse_good(warehouses):
+    assert same(warehouses.get_warehouse(2), TEST_WAREHOUSES[1])
+
+
+def test_get_warehouse_bad_unknown_id(warehouses):
+    assert warehouses.get_warehouse(99) is None
+
+
+def test_add_warehouse_good(warehouses, make_session):
     warehouses.add_warehouse(dict(NEW_WAREHOUSE))
 
-    assert reload_warehouses(tmp_path).get_warehouse(4) is None
+    new_warehouse = Warehouses(make_session()).get_warehouse(4)
+    assert same(new_warehouse, NEW_WAREHOUSE)
+    assert new_warehouse["created_at"].endswith("Z")
+    assert new_warehouse["updated_at"] == new_warehouse["created_at"]
 
 
-def test_update_warehouse_good(warehouses, tmp_path):
+def test_add_warehouse_bad_existing_id(warehouses):
+    with pytest.raises(IntegrityError):
+        warehouses.add_warehouse(dict(NEW_WAREHOUSE, id=1))
+    assert len(warehouses.get_warehouses()) == 3
+
+
+def test_update_warehouse_good(warehouses, make_session):
     warehouses.update_warehouse(2, dict(UPDATED_WAREHOUSE_2))
-    warehouses.save()
 
-    updated = reload_warehouses(tmp_path).get_warehouse(2)
-    assert updated["name"] == "Changed"
-    assert "updated_at" in updated
-
-
-def test_update_warehouse_other_warehouses_unchanged(warehouses):
-    warehouses.update_warehouse(2, dict(UPDATED_WAREHOUSE_2))
-
-    assert warehouses.data[0] == TEST_WAREHOUSES[0]
-    assert warehouses.data[2] == TEST_WAREHOUSES[2]
+    reloaded = Warehouses(make_session())
+    assert same(reloaded.get_warehouse(2), UPDATED_WAREHOUSE_2)
+    assert reloaded.get_warehouse(2)["updated_at"] is not None
+    assert same(reloaded.get_warehouse(1), TEST_WAREHOUSES[0])
+    assert same(reloaded.get_warehouse(3), TEST_WAREHOUSES[2])
 
 
 def test_update_warehouse_bad_unknown_id(warehouses):
-    warehouses.update_warehouse(99, {"id": 99, "name": "Nowhere"})
+    assert warehouses.update_warehouse(99, {"id": 99, "name": "Nowhere"}) is None
+    assert warehouses.get_warehouse(99) is None
+    assert len(warehouses.get_warehouses()) == 3
 
-    assert warehouses.data == TEST_WAREHOUSES
 
-
-def test_remove_warehouse_good(warehouses, tmp_path):
+def test_remove_warehouse_good(warehouses, make_session):
     warehouses.remove_warehouse(2)
-    warehouses.save()
 
-    reloaded = reload_warehouses(tmp_path)
+    reloaded = Warehouses(make_session())
     assert reloaded.get_warehouse(2) is None
-    assert len(reloaded.data) == 2
+    assert len(reloaded.get_warehouses()) == 2
 
 
 def test_remove_warehouse_bad_unknown_id(warehouses):
     warehouses.remove_warehouse(99)
-
-    assert warehouses.data == TEST_WAREHOUSES
-
 
 def test_remove_warehouse_empty(empty_warehouses):
     empty_warehouses.remove_warehouse(1)
