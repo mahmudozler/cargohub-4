@@ -1,29 +1,41 @@
-from models.base import Base
+from datetime import datetime, timezone
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
 from providers import data_provider
+from database.models import Transfer, TransferItem
 
-TRANSFERS = []
+SERVER_FIELDS = {"id", "created_at", "updated_at"}
 
-class Transfers(Base):
-    def __init__(self, root_path, is_debug=False):
-        self.data_path = root_path + "transfer.json"
-        self.load(is_debug)
+
+class Transfers:
+    def __init__(self, db: Session):
+        self.db = db
+
+    @staticmethod
+    def to_dict(transfer):
+        result = {}
+        for column in Transfer.__table__.columns:
+            value = getattr(transfer, column.name)
+            if isinstance(value, datetime):
+                if value.tzinfo is None:
+                    value = value.replace(tzinfo=timezone.utc)
+                value = value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            result[column.name] = value
+        return result
+
+    @staticmethod
+    def now():
+        return datetime.now(timezone.utc)
 
     def get_transfers(self):
-        if not self.data:
-            return []
-
-        items_per_transfer = {}
-        for row in data_provider.fetch_transfer_item_pool().data:
-            items_per_transfer.setdefault(row["transfer_id"], []).append(
-                {"item_id": row["item_id"], "amount": row["amount"]}
-            )
-
-        result = []
-        for transfer in self.data:
-            transfer = dict(transfer)
-            transfer["items"] = items_per_transfer.get(transfer["id"], [])
-            result.append(transfer)
-        return result
+        try:
+            rows = self.db.scalars(select(Transfer).order_by(Transfer.id)).all()
+            items = self.get_items_per_transfer(select(TransferItem))
+            return [{**self.to_dict(row), "items": items.get(row.id, [])} for row in rows]
+        finally:
+            self.db.close()
 
     def get_transfer(self, transfer_id):
         for transfer in self.data:
@@ -121,5 +133,3 @@ class Transfers(Base):
         transfer["items"] = self.get_items_in_transfer(transfer["id"])
         return transfer
 
-    def load(self, is_debug):
-        self.load_json(is_debug, TRANSFERS)
