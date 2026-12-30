@@ -29,7 +29,7 @@ _ROOT = os.path.abspath(
 ROOT_PATH = _ROOT + os.sep
 
 def fetch_warehouse_pool():
-    return Warehouses(ROOT_PATH, DEBUG)
+    return Warehouses(SessionLocal())
 
 def fetch_location_pool():
     return Locations(SessionLocal())
