@@ -1,44 +1,47 @@
-from models.base import Base
+from sqlalchemy import select
 
-WAREHOUSES = []
+from models.db_base import DbBase
+from database.models import Warehouse
 
-class Warehouses(Base):
-    def __init__(self, root_path, is_debug=False):
-        self.data_path = root_path + "warehouse.json"
-        self.load(is_debug)
+SERVER_FIELDS = {"id", "created_at", "updated_at"}
 
+
+class Warehouses(DbBase):
     def get_warehouses(self):
-        return self.data
+        with self.open_session():
+            rows = self.db.scalars(select(Warehouse).order_by(Warehouse.id)).all()
+            return [self.to_dict(row) for row in rows]
 
     def get_warehouse(self, warehouse_id):
-        for warehouse in self.data:
-            if warehouse["id"] == warehouse_id:
-                return warehouse
-        return None
+        with self.open_session():
+            row = self.db.get(Warehouse, warehouse_id)
+            return self.to_dict(row) if row is not None else None
 
     def add_warehouse(self, warehouse):
-        warehouse["created_at"] = self.get_timestamp()
-        warehouse["updated_at"] = self.get_timestamp()
-        self.data.append(warehouse)
+        with self.open_session():
+            values = {
+                column.name: warehouse[column.name]
+                for column in Warehouse.__table__.columns
+                if column.name in warehouse and column.name not in {"created_at", "updated_at"}
+            }
+            now = self.now()
+            row = Warehouse(**values, created_at=now, updated_at=now)
+            return self.save_row(row)
 
     def update_warehouse(self, warehouse_id, warehouse):
-        index = self._index_of(warehouse_id)
-        if index is None:
-            return
-        warehouse["updated_at"] = self.get_timestamp()
-        self.data[index] = warehouse
+        with self.open_session():
+            row = self.db.get(Warehouse, warehouse_id)
+            if row is None:
+                return None
+            for column in Warehouse.__table__.columns:
+                if column.name in warehouse and column.name not in SERVER_FIELDS:
+                    setattr(row, column.name, warehouse[column.name])
+            row.updated_at = self.now()
+            return self.save_row(row)
 
     def remove_warehouse(self, warehouse_id):
-        index = self._index_of(warehouse_id)
-        if index is None:
-            return
-        del self.data[index]
-
-    def _index_of(self, warehouse_id):
-        for index, warehouse in enumerate(self.data):
-            if warehouse["id"] == warehouse_id:
-                return index
-        return None
-
-    def load(self, is_debug):
-        self.load_json(is_debug, WAREHOUSES)
+        with self.open_session():
+            row = self.db.get(Warehouse, warehouse_id)
+            if row is not None:
+                self.db.delete(row)
+                self.db.commit()
