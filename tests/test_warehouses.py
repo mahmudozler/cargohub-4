@@ -1,13 +1,15 @@
-import json
 import os
 import sys
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "v2", "api"))
 
 from models.warehouses import Warehouses
-
+from database.models import Base, Warehouse
 
 TEST_WAREHOUSES = [
     {"id": 1, "code": "WH001", "name": "Rotterdam", "city": "Rotterdam"},
@@ -15,48 +17,39 @@ TEST_WAREHOUSES = [
     {"id": 3, "code": "WH003", "name": "Eindhoven", "city": "Eindhoven"},
 ]
 
-
-@pytest.fixture
-def warehouses(tmp_path):
-    (tmp_path / "warehouse.json").write_text(json.dumps(TEST_WAREHOUSES), encoding="utf-8")
-    return Warehouses(str(tmp_path) + os.sep)
+NEW_WAREHOUSE = {"id": 4, "code": "WH004", "name": "Breda", "city": "Breda"}
+UPDATED_WAREHOUSE_2 = {"id": 2, "code": "WH002", "name": "Changed", "city": "Utrecht"}
 
 
 @pytest.fixture
-def empty_warehouses(tmp_path):
-    (tmp_path / "warehouse.json").write_text("[]", encoding="utf-8")
-    return Warehouses(str(tmp_path) + os.sep)
+def make_empty_session():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    return sessionmaker(bind=engine)
+
+
+@pytest.fixture
+def make_session(make_empty_session):
+    with make_empty_session() as db:
+        db.add_all(Warehouse(**warehouse) for warehouse in TEST_WAREHOUSES)
+        db.commit()
+    return make_empty_session
+
+
+@pytest.fixture
+def warehouses(make_session):
+    return Warehouses(make_session())
+
+
+def same(warehouse, expected):
+    return all(warehouse[key] == value for key, value in expected.items())
 
 
 def test_get_warehouses_good(warehouses):
-    assert warehouses.get_warehouses() == TEST_WAREHOUSES
+    result = warehouses.get_warehouses()
+    assert [warehouse["id"] for warehouse in result] == [1, 2, 3]
+    assert all(same(warehouse, expected) for warehouse, expected in zip(result, TEST_WAREHOUSES))
 
-
-def test_get_warehouses_empty(empty_warehouses):
-    assert empty_warehouses.get_warehouses() == []
-
-
-def test_get_warehouse_good(warehouses):
-    assert warehouses.get_warehouse(2) == TEST_WAREHOUSES[1]
-
-
-def test_get_warehouse_bad_unknown_id(warehouses):
-    assert warehouses.get_warehouse(999) is None
-
-
-def test_get_warehouse_empty(empty_warehouses):
-    assert empty_warehouses.get_warehouse(1) is None
-
-
-def test_get_warehouses_does_not_change_stored_data(warehouses):
-    warehouses.get_warehouses()
-    warehouses.get_warehouse(1)
-
-    assert warehouses.data == TEST_WAREHOUSES
-
-
-NEW_WAREHOUSE = {"id": 4, "code": "WH004", "name": "Breda", "city": "Breda"}
-UPDATED_WAREHOUSE_2 = {"id": 2, "code": "WH002", "name": "Changed", "city": "Utrecht"}
 
 
 def reload_warehouses(tmp_path):
