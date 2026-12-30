@@ -1,57 +1,30 @@
-from datetime import datetime, timezone
-
 from sqlalchemy import delete, func, select
-from sqlalchemy.orm import Session
 
 from providers import data_provider
+from models.db_base import DbBase
 from database.models import Transfer, TransferItem
 
 SERVER_FIELDS = {"id", "created_at", "updated_at"}
 
 
-class Transfers:
-    def __init__(self, db: Session):
-        self.db = db
-
-    @staticmethod
-    def to_dict(transfer):
-        result = {}
-        for column in Transfer.__table__.columns:
-            value = getattr(transfer, column.name)
-            if isinstance(value, datetime):
-                if value.tzinfo is None:
-                    value = value.replace(tzinfo=timezone.utc)
-                value = value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-            result[column.name] = value
-        return result
-
-    @staticmethod
-    def now():
-        return datetime.now(timezone.utc)
-
+class Transfers(DbBase):
     def get_transfers(self):
-        try:
+        with self.open_session():
             rows = self.db.scalars(select(Transfer).order_by(Transfer.id)).all()
             items = self.get_items_per_transfer(select(TransferItem))
             return [{**self.to_dict(row), "items": items.get(row.id, [])} for row in rows]
-        finally:
-            self.db.close()
 
     def get_transfer(self, transfer_id):
-        try:
+        with self.open_session():
             row = self.db.get(Transfer, transfer_id)
             return self.get_transfer_with_items(row) if row is not None else None
-        finally:
-            self.db.close()
 
     def get_items_in_transfer(self, transfer_id):
-        try:
+        with self.open_session():
             return self.get_transfer_items(transfer_id)
-        finally:
-            self.db.close()
 
     def add_transfer(self, transfer):
-        try:
+        with self.open_session():
             values = {
                 column.name: transfer[column.name]
                 for column in Transfer.__table__.columns
@@ -64,14 +37,9 @@ class Transfers:
             self.replace_transfer_items(row.id, transfer.get("items", []))
             self.db.commit()
             return self.get_transfer_with_items(row)
-        except Exception:
-            self.db.rollback()
-            raise
-        finally:
-            self.db.close()
 
     def update_transfer(self, transfer_id, transfer):
-        try:
+        with self.open_session():
             row = self.db.get(Transfer, transfer_id)
             if row is None:
                 return None
@@ -83,14 +51,9 @@ class Transfers:
                 self.replace_transfer_items(transfer_id, transfer["items"])
             self.db.commit()
             return self.get_transfer_with_items(row)
-        except Exception:
-            self.db.rollback()
-            raise
-        finally:
-            self.db.close()
 
     def commit_transfer(self, transfer_id):
-        try:
+        with self.open_session():
             row = self.db.get(Transfer, transfer_id)
             if row is None:
                 return False
@@ -107,27 +70,14 @@ class Transfers:
             inventory_pool.save()
             self.db.commit()
             return True
-        except Exception:
-            self.db.rollback()
-            raise
-        finally:
-            self.db.close()
 
     def remove_transfer(self, transfer_id):
-        try:
+        with self.open_session():
             row = self.db.get(Transfer, transfer_id)
             if row is not None:
                 self.db.execute(delete(TransferItem).where(TransferItem.transfer_id == transfer_id))
                 self.db.delete(row)
                 self.db.commit()
-        except Exception:
-            self.db.rollback()
-            raise
-        finally:
-            self.db.close()
-
-    def save(self):
-        pass
 
     def get_transfer_with_items(self, transfer):
         return {**self.to_dict(transfer), "items": self.get_transfer_items(transfer.id)}
