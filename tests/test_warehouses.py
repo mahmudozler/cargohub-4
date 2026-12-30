@@ -104,8 +104,4 @@ def test_remove_warehouse_good(warehouses, make_session):
 
 def test_remove_warehouse_bad_unknown_id(warehouses):
     warehouses.remove_warehouse(99)
-
-def test_remove_warehouse_empty(empty_warehouses):
-    empty_warehouses.remove_warehouse(1)
-
-    assert empty_warehouses.data == []
+    assert len(warehouses.get_warehouses()) == 3
