@@ -1,0 +1,124 @@
+@startuml Inventory_Warehouse_ERD
+
+' Inventory and warehouse database model
+hide circle
+skinparam nodesep 75
+skinparam ranksep 95
+skinparam linetype ortho
+skinparam entity {
+  BackgroundColor White
+  BorderColor #276678
+  FontColor #222222
+}
+skinparam shadowing false
+
+entity "user" as user {
+  * id : INTEGER <<PK>>
+}
+
+entity "supplier" as supplier {
+  * id : INTEGER <<PK>>
+}
+
+entity "item line" as item_line {
+  * id : INTEGER <<PK>>
+}
+
+entity "item group" as item_group {
+  * id : INTEGER <<PK>>
+}
+
+entity "item type" as item_type {
+  * id : INTEGER <<PK>>
+}
+
+entity "item" as item {
+  * id : INTEGER <<PK>>
+  --
+  item_line_id : INTEGER <<FK>>
+  item_group_id : INTEGER <<FK>>
+  item_type_id : INTEGER <<FK>>
+}
+
+entity "inventory" as inventory {
+  * id : INTEGER <<PK>>
+  --
+  item_id : INTEGER <<FK>>
+  location_id : INTEGER <<FK>>
+}
+
+entity "warehouse" as warehouse {
+  * id : INTEGER <<PK>>
+}
+
+entity "location" as location {
+  * id : INTEGER <<PK>>
+  --
+  warehouse_id : INTEGER <<FK>>
+}
+
+entity "transfer" as transfer {
+  * id : INTEGER <<PK>>
+  --
+  location_id : INTEGER <<FK>>
+  to_location_id : INTEGER <<FK>>
+}
+
+entity "transfer item" as transfer_item {
+  * id : INTEGER <<PK>>
+  --
+  transfer_id : INTEGER <<FK>>
+  item_id : INTEGER <<FK>>
+}
+
+entity "order" as order_table {
+  * id : INTEGER <<PK>>
+  --
+  client_id : INTEGER
+  warehouse_id : INTEGER <<FK>>
+}
+
+entity "order item" as order_item {
+  * id : INTEGER <<PK>>
+  --
+  order_id : INTEGER <<FK>>
+  item_id : INTEGER <<FK>>
+}
+
+entity "shipment" as shipment {
+  * id : INTEGER <<PK>>
+  --
+  order_id : INTEGER <<FK>>
+}
+
+entity "shipment item" as shipment_item {
+  * id : INTEGER <<PK>>
+  --
+  shipment_id : INTEGER <<FK>>
+  item_id : INTEGER <<FK>>
+}
+
+' All relationships are one-to-many (1:N)
+item_line  ||--o{ item          : fk_item_line_id_item
+item_group ||--o{ item          : fk_item_group_id_item
+item_type  ||--o{ item          : fk_item_type_id_item
+
+item       ||--o{ inventory     : fk_inventory_item_id_item
+location   ||--o{ inventory     : fk_inventory_location_id_location
+warehouse  ||--o{ location      : fk_location_warehouse_id_warehouse
+
+location   ||--o{ transfer      : fk_transfer_location_id_location
+location   ||--o{ transfer      : fk_transfer_to_location_id_location
+
+warehouse  ||--o{ order_table   : fk_order_warehouse_id_warehouse
+order_table||--o{ order_item    : fk_order_item_order_id_order
+item       ||--o{ order_item    : fk_order_item_item_id_item
+
+order_table||--o{ shipment      : fk_shipment_order_id_order
+shipment   ||--o{ shipment_item : fk_shipment_item_shipment_id_shipment
+item       ||--o{ shipment_item : fk_shipment_item_item_id_item
+
+transfer   ||--o{ transfer_item : fk_transfer_item_transfer_id_transfer
+item       ||--o{ transfer_item : fk_transfer_item_item_id_item
+
+@enduml
