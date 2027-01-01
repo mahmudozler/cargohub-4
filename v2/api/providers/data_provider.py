@@ -7,6 +7,7 @@ from models.item_groups import ItemGroups
 from models.item_lines import ItemLines
 from models.item_types import ItemTypes
 from models.items import Items
+from database.database import SessionLocal
 from models.locations import Locations
 from models.order_items import OrderItems
 from models.orders import Orders
@@ -18,6 +19,7 @@ from models.suppliers import Suppliers
 from models.transfer_items import TransferItems
 from models.transfers import Transfers
 from models.warehouses import Warehouses
+from database.database import SessionLocal
 
 DEBUG = False
 
@@ -40,10 +42,10 @@ def fetch_transfer_item_pool():
     return TransferItems(ROOT_PATH, DEBUG)
 
 def fetch_item_pool():
-    return Items(ROOT_PATH, DEBUG)
+    return Items(SessionLocal())
 
 def fetch_item_line_pool():
-    return ItemLines(ROOT_PATH, DEBUG)
+    return ItemLines(SessionLocal())
 
 def fetch_item_group_pool():
     return ItemGroups(ROOT_PATH, DEBUG)
@@ -58,7 +60,7 @@ def fetch_supplier_pool():
     return Suppliers(ROOT_PATH, DEBUG)
 
 def fetch_order_pool():
-    return Orders(ROOT_PATH, DEBUG)
+    return Orders(SessionLocal())
 
 def fetch_order_item_pool():
     return OrderItems(ROOT_PATH, DEBUG)

@@ -194,6 +194,81 @@ code .
 </ol>
 
 
+## Running the Application
+
+Follow these steps to start the CargoHub REST API.
+
+<ol>
+
+<li>
+
+**Navigate to the project directory**
+
+Open a terminal in the root directory of the CargoHub repository.
+
+</li>
+
+<li>
+
+Create a .env file
+
+Create a file named .env in the root directory of your repository and add your database connection string:
+
+DATABASE_URL=your_database_connection_string
+
+Replace the placeholder with the actual connection string provided for the CargoHub database.
+
+</li>
+
+<li>
+
+**Activate the virtual environment**
+
+```bash
+.venv\Scripts\activate
+```
+
+</li>
+
+<li>
+
+**Install the dependencies**
+
+```bash
+pip install -r v2/requirements.txt
+```
+
+</li>
+
+<li>
+
+**Start the application**
+
+Run the following command:
+
+```bash
+python main.py
+```
+
+</li>
+
+<li>
+
+**Access the REST API**
+
+Once the application has started, the API is accessible at:
+
+http://localhost:8000
+
+The application reads the database connection string from the DATABASE_URL environment variable, which is loaded from your local .env file.
+
+Make sure you have an active internet connection to access the database.
+
+</li>
+
+</ol>
+
+
 ## Testing
 
 <ol>
